@@ -199,6 +199,9 @@ export default function IncomePage() {
                                             <PopoverContent className="w-auto p-0" align="start">
                                             <Calendar
                                                 mode="single"
+                                                captionLayout="dropdown-buttons"
+                                                fromYear={new Date().getFullYear() - 10}
+                                                toYear={new Date().getFullYear()}
                                                 selected={field.value}
                                                 onSelect={(date) => {
                                                     field.onChange(date)
@@ -265,7 +268,7 @@ export default function IncomePage() {
                                     <FormItem><FormLabel>Thanksgiving</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
                                 )} />
                                 <FormField control={form.control} name="specialDonations" render={({ field }) => (
-                                    <FormItem className="col-span-2"><FormLabel>Special Offerings</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
+                                    <FormItem className="col-span-2"><FormLabel>Special Offerings/Donations</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
                                 )} />
                             </CardContent>
                         </Card>
@@ -305,6 +308,9 @@ export default function IncomePage() {
                                             <PopoverContent className="w-auto p-0" align="start">
                                             <Calendar
                                                 mode="single"
+                                                captionLayout="dropdown-buttons"
+                                                fromYear={new Date().getFullYear() - 10}
+                                                toYear={new Date().getFullYear()}
                                                 selected={field.value}
                                                 onSelect={(date) => {
                                                     field.onChange(date)

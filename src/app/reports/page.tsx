@@ -1,3 +1,4 @@
+
 'use client';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -120,6 +121,9 @@ export default function ReportsPage() {
                         <PopoverContent className="w-auto p-0" align="start">
                           <Calendar
                             mode="single"
+                            captionLayout="dropdown-buttons"
+                            fromYear={new Date().getFullYear() - 10}
+                            toYear={new Date().getFullYear()}
                             selected={field.value}
                             onSelect={(date) => {
                                 field.onChange(date)
@@ -164,6 +168,9 @@ export default function ReportsPage() {
                         <PopoverContent className="w-auto p-0" align="start">
                           <Calendar
                             mode="single"
+                            captionLayout="dropdown-buttons"
+                            fromYear={new Date().getFullYear() - 10}
+                            toYear={new Date().getFullYear()}
                             selected={field.value}
                             onSelect={(date) => {
                                 field.onChange(date)
@@ -213,3 +220,5 @@ export default function ReportsPage() {
     </div>
   );
 }
+
+    

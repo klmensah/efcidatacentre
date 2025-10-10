@@ -49,11 +49,19 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (isLoading) return;
 
+    // If not logged in and not on the login page, redirect to login
     if (!user && pathname !== '/login') {
       router.replace('/login');
     }
 
+    // If logged in and on the login page, redirect to home
     if (user && pathname === '/login') {
+      router.replace('/');
+    }
+
+    // If user is logged in, but their profile isn't loaded or approved yet,
+    // and they are on the login page, redirect to home.
+    if (user && (!profile || profile.status !== 'approved') && pathname === '/login') {
       router.replace('/');
     }
 
@@ -79,9 +87,6 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   // If user is logged in, but their profile isn't loaded yet OR their profile is not approved,
   // we show a loader to prevent a flash of the login screen.
   if (user && (!profile || profile.status !== 'approved')) {
-     if(pathname === '/login') {
-        router.replace('/');
-     }
      return (
         <div className="flex h-screen w-screen items-center justify-center">
           <Loader2 className="h-8 w-8 animate-spin" />
@@ -89,6 +94,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
       );
   }
 
+  // If there's no user and we are not on the login page, show a loader while redirecting.
   if (!user && pathname !== '/login') {
     return (
       <div className="flex h-screen w-screen items-center justify-center">

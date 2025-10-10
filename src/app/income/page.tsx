@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from "date-fns"
@@ -33,7 +33,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 
 const FormSchema = z.object({
   serviceDate: z.date({ required_error: "A service date is required." }),
-  serviceType: z.enum(['sunday_service', 'midweek_service', 'special_event']),
+  serviceType: z.enum(['sunday_service', 'teaching_service', 'prayer_service', 'all_night_miracle_service', 'convention']),
   firstOffering: z.coerce.number().min(0),
   secondOffering: z.coerce.number().min(0),
   childrenOffering: z.coerce.number().min(0),
@@ -42,14 +42,17 @@ const FormSchema = z.object({
   thanksgivingOffering: z.coerce.number().min(0),
   specialDonations: z.coerce.number().min(0),
   depositDate: z.date({ required_error: "A deposit date is required." }),
-  paymentMethod: z.enum(['cash', 'bank_transfer', 'card']),
+  paymentMethod: z.enum(['cash', 'bank_transfer', 'cheque', 'momo_transfer']),
   paymentReference: z.string().optional(),
 });
+
+type IncomeRecord = z.infer<typeof FormSchema>;
 
 export default function IncomePage() {
   const { toast } = useToast();
   const [loadedTithers, setLoadedTithers] = useState<Tither[]>([]);
   const [showTithers, setShowTithers] = useState(false);
+  const [savedRecords, setSavedRecords] = useState<IncomeRecord[]>([]);
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
@@ -104,14 +107,29 @@ export default function IncomePage() {
   }
 
   function onSubmit(data: z.infer<typeof FormSchema>) {
-    console.log(data);
+    const totalIncome = data.firstOffering + data.secondOffering + data.childrenOffering + data.tithes + data.covenantOffering + data.thanksgivingOffering + data.specialDonations;
+    setSavedRecords(prevRecords => [...prevRecords, {...data, totalIncome}]);
+    
     toast({
       title: "Income Recorded",
       description: `Income for ${format(data.serviceDate, "PPP")} has been successfully recorded.`,
     });
-    form.reset();
+    form.reset({
+        paymentReference: "",
+        firstOffering: 0,
+        secondOffering: 0,
+        childrenOffering: 0,
+        tithes: 0,
+        covenantOffering: 0,
+        thanksgivingOffering: 0,
+        specialDonations: 0,
+    });
     setShowTithers(false);
     setLoadedTithers([]);
+  }
+  
+  const totalIncomeForRecord = (record: IncomeRecord) => {
+    return record.firstOffering + record.secondOffering + record.childrenOffering + record.tithes + record.covenantOffering + record.thanksgivingOffering + record.specialDonations;
   }
 
   return (
@@ -187,8 +205,10 @@ export default function IncomePage() {
                                             </FormControl>
                                             <SelectContent>
                                                 <SelectItem value="sunday_service">Sunday Service</SelectItem>
-                                                <SelectItem value="midweek_service">Midweek Service</SelectItem>
-                                                <SelectItem value="special_event">Special Event</SelectItem>
+                                                <SelectItem value="teaching_service">Teaching Service</SelectItem>
+                                                <SelectItem value="prayer_service">Prayer Service</SelectItem>
+                                                <SelectItem value="all_night_miracle_service">All-night/Miracle Service</SelectItem>
+                                                <SelectItem value="convention">Convention</SelectItem>
                                             </SelectContent>
                                         </Select>
                                         <FormMessage />
@@ -289,7 +309,8 @@ export default function IncomePage() {
                                             <SelectContent>
                                                 <SelectItem value="cash">Cash</SelectItem>
                                                 <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
-                                                <SelectItem value="card">Card</SelectItem>
+                                                <SelectItem value="cheque">Cheque</SelectItem>
+                                                <SelectItem value="momo_transfer">MoMo Transfer</SelectItem>
                                             </SelectContent>
                                         </Select>
                                         <FormMessage />
@@ -341,6 +362,36 @@ export default function IncomePage() {
           </Form>
         </CardContent>
       </Card>
+        
+        {savedRecords.length > 0 && (
+            <Card>
+                <CardHeader>
+                    <CardTitle className="font-headline">Saved Income Records</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Service Date</TableHead>
+                                <TableHead>Service Type</TableHead>
+                                <TableHead className="text-right">Total Income</TableHead>
+                                <TableHead>Payment Method</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {savedRecords.map((record, index) => (
+                                <TableRow key={index}>
+                                    <TableCell>{format(record.serviceDate, "PPP")}</TableCell>
+                                    <TableCell className="capitalize">{record.serviceType.replace(/_/g, " ")}</TableCell>
+                                    <TableCell className="text-right">${totalIncomeForRecord(record).toFixed(2)}</TableCell>
+                                    <TableCell className="capitalize">{record.paymentMethod.replace(/_/g, " ")}</TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+        )}
     </div>
   );
 }

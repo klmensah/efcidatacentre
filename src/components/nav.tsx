@@ -25,7 +25,7 @@ const navItems = [
   { href: '/sermons', label: 'Sermon Logging', icon: <BookOpenText /> },
   { href: '/income', label: 'Income', icon: <DollarSign /> },
   { href: '/expenditures', label: 'Expenditures', icon: <ArrowLeftRight /> },
-  { href: '/contributions', label: 'Contributions', icon: <Landmark /> },
+  { href: '/contributions', label: 'Monthly Contributions', icon: <Landmark /> },
   { href: '/tithers', label: 'Tither List', icon: <HandCoins /> },
   { href: '/members', label: 'Member Directory', icon: <BookUser /> },
   { href: '/reports', label: 'Reports', icon: <FileText /> },

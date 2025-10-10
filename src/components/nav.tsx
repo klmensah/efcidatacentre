@@ -9,7 +9,6 @@ import {
   HandCoins,
   Landmark,
   LayoutDashboard,
-  Users,
 } from 'lucide-react';
 import {
   SidebarMenu,
@@ -23,11 +22,11 @@ const navItems = [
   { href: '/', label: 'Dashboard', icon: <LayoutDashboard /> },
   { href: '/services', label: 'Service Data', icon: <CalendarCheck /> },
   { href: '/sermons', label: 'Sermon Logging', icon: <BookOpenText /> },
-  { href: '/reports', label: 'Reports', icon: <FileText /> },
   { href: '/expenditures', label: 'Expenditures', icon: <ArrowLeftRight /> },
   { href: '/contributions', label: 'Contributions', icon: <Landmark /> },
   { href: '/tithers', label: 'Tither List', icon: <HandCoins /> },
   { href: '/members', label: 'Member Directory', icon: <BookUser /> },
+  { href: '/reports', label: 'Reports', icon: <FileText /> },
 ];
 
 export function Nav() {

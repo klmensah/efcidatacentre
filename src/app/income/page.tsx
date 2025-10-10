@@ -106,7 +106,7 @@ export default function IncomePage() {
 
     toast({
       title: "Tithers Loaded",
-      description: `Total tithes of $${totalTithes.toFixed(2)} loaded for ${format(serviceDate, "PPP")}.`,
+      description: `Total tithes of GH₵${totalTithes.toFixed(2)} loaded for ${format(serviceDate, "PPP")}.`,
     });
   }
 
@@ -363,7 +363,7 @@ export default function IncomePage() {
                                                 {loadedTithers.map((tither) => (
                                                     <TableRow key={tither.id}>
                                                         <TableCell className="font-medium">{tither.name}</TableCell>
-                                                        <TableCell className="text-right">${tither.amount.toFixed(2)}</TableCell>
+                                                        <TableCell className="text-right">GH₵{tither.amount.toFixed(2)}</TableCell>
                                                     </TableRow>
                                                 ))}
                                             </TableBody>
@@ -409,7 +409,7 @@ export default function IncomePage() {
                                 <TableRow key={index}>
                                     <TableCell>{format(record.serviceDate, "PPP")}</TableCell>
                                     <TableCell className="capitalize">{record.serviceType.replace(/_/g, " ")}</TableCell>
-                                    <TableCell className="text-right">${totalIncomeForRecord(record).toFixed(2)}</TableCell>
+                                    <TableCell className="text-right">GH₵{totalIncomeForRecord(record).toFixed(2)}</TableCell>
                                     <TableCell className="capitalize">{record.paymentMethod.replace(/_/g, " ")}</TableCell>
                                     <TableCell className="text-right">
                                         <Button variant="ghost" size="icon" onClick={() => handleEdit(index)}>

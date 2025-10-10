@@ -104,5 +104,16 @@
         }
       }
     ]
+  },
+  "functions": {
+    "onUserRoleChange": {
+      "description": "Watches for changes in a user's role in Firestore and updates their custom auth claims.",
+      "entryPoint": "onUserRoleChange",
+      "trigger": {
+        "type": "firestore.onDocumentUpdated",
+        "resource": "/users/{userId}"
+      },
+      "source": "functions/index.js"
+    }
   }
 }

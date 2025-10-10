@@ -5,7 +5,7 @@ import { useFirebase } from '@/firebase';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { doc, setDoc, getDoc, serverTimestamp, DocumentReference } from 'firebase/firestore';
 import { useEffect, useMemo } from 'react';
-import { User as FirebaseUser, getIdTokenResult } from 'firebase/auth';
+import { User as FirebaseUser, getIdToken } from 'firebase/auth';
 import { errorEmitter } from '../error-emitter';
 import { FirestorePermissionError } from '../errors';
 
@@ -34,13 +34,14 @@ export const useUser = () => {
     const handleUser = async (firebaseUser: FirebaseUser | null) => {
       if (!firebaseUser || !firestore) return;
 
+      // Force refresh the token to get the latest custom claims.
+      await getIdToken(firebaseUser, true);
+
       const userRef = doc(firestore, 'users', firebaseUser.uid);
 
-      try {
-        const userDoc = await getDoc(userRef);
+      getDoc(userRef).then(userDoc => {
         if (!userDoc.exists()) {
-            const idTokenResult = await getIdTokenResult(firebaseUser);
-            const isAdmin = idTokenResult.claims.role === 'admin' || process.env.NEXT_PUBLIC_ADMIN_EMAIL === firebaseUser.email;
+            const isAdmin = process.env.NEXT_PUBLIC_ADMIN_EMAIL === firebaseUser.email;
             
             const newUserProfile: UserProfile = {
                 uid: firebaseUser.uid,
@@ -75,13 +76,13 @@ export const useUser = () => {
                 errorEmitter.emit('permission-error', permissionError);
             });
         }
-      } catch (e) {
+      }).catch(e => {
         const permissionError = new FirestorePermissionError({
             path: userRef.path,
             operation: 'get',
         });
         errorEmitter.emit('permission-error', permissionError);
-      }
+      });
     };
 
     if (user && !isUserLoading) {

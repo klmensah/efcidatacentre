@@ -65,6 +65,8 @@ export default function IncomePage() {
   const [showTithers, setShowTithers] = useState(false);
   const [savedRecords, setSavedRecords] = useState<IncomeRecord[]>([]);
   const [editingRecordIndex, setEditingRecordIndex] = useState<number | null>(null);
+  const [isServiceDatePickerOpen, setServiceDatePickerOpen] = useState(false);
+  const [isDepositDatePickerOpen, setDepositDatePickerOpen] = useState(false);
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
@@ -175,7 +177,7 @@ export default function IncomePage() {
                                     render={({ field }) => (
                                         <FormItem className="flex flex-col">
                                         <FormLabel>Service Date</FormLabel>
-                                        <Popover>
+                                        <Popover open={isServiceDatePickerOpen} onOpenChange={setServiceDatePickerOpen}>
                                             <PopoverTrigger asChild>
                                             <FormControl>
                                                 <Button
@@ -198,7 +200,10 @@ export default function IncomePage() {
                                             <Calendar
                                                 mode="single"
                                                 selected={field.value}
-                                                onSelect={field.onChange}
+                                                onSelect={(date) => {
+                                                    field.onChange(date)
+                                                    setServiceDatePickerOpen(false)
+                                                }}
                                                 disabled={(date) =>
                                                 date > new Date() || date < new Date("1900-01-01")
                                                 }
@@ -278,7 +283,7 @@ export default function IncomePage() {
                                     render={({ field }) => (
                                         <FormItem className="flex flex-col">
                                         <FormLabel>Deposit Date</FormLabel>
-                                        <Popover>
+                                        <Popover open={isDepositDatePickerOpen} onOpenChange={setDepositDatePickerOpen}>
                                             <PopoverTrigger asChild>
                                             <FormControl>
                                                 <Button
@@ -301,7 +306,10 @@ export default function IncomePage() {
                                             <Calendar
                                                 mode="single"
                                                 selected={field.value}
-                                                onSelect={field.onChange}
+                                                onSelect={(date) => {
+                                                    field.onChange(date)
+                                                    setDepositDatePickerOpen(false)
+                                                }}
                                                 disabled={(date) =>
                                                 date > new Date() || date < new Date("1900-01-01")
                                                 }

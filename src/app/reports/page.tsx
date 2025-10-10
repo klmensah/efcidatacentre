@@ -41,6 +41,8 @@ const FormSchema = z.object({
 export default function ReportsPage() {
   const [isGenerated, setIsGenerated] = useState(false);
   const { toast } = useToast();
+  const [isStartDatePickerOpen, setStartDatePickerOpen] = useState(false);
+  const [isEndDatePickerOpen, setEndDatePickerOpen] = useState(false);
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
@@ -96,7 +98,7 @@ export default function ReportsPage() {
                   render={({ field }) => (
                     <FormItem className="flex flex-col">
                       <FormLabel>Start Date</FormLabel>
-                      <Popover>
+                      <Popover open={isStartDatePickerOpen} onOpenChange={setStartDatePickerOpen}>
                         <PopoverTrigger asChild>
                           <FormControl>
                             <Button
@@ -119,7 +121,10 @@ export default function ReportsPage() {
                           <Calendar
                             mode="single"
                             selected={field.value}
-                            onSelect={field.onChange}
+                            onSelect={(date) => {
+                                field.onChange(date)
+                                setStartDatePickerOpen(false)
+                            }}
                             disabled={(date) =>
                               date > new Date() || date < new Date("1900-01-01")
                             }
@@ -137,7 +142,7 @@ export default function ReportsPage() {
                   render={({ field }) => (
                     <FormItem className="flex flex-col">
                       <FormLabel>End Date</FormLabel>
-                      <Popover>
+                      <Popover open={isEndDatePickerOpen} onOpenChange={setEndDatePickerOpen}>
                         <PopoverTrigger asChild>
                           <FormControl>
                             <Button
@@ -160,7 +165,10 @@ export default function ReportsPage() {
                           <Calendar
                             mode="single"
                             selected={field.value}
-                            onSelect={field.onChange}
+                            onSelect={(date) => {
+                                field.onChange(date)
+                                setEndDatePickerOpen(false)
+                            }}
                             disabled={(date) =>
                               date > new Date() || date < new Date("1900-01-01")
                             }

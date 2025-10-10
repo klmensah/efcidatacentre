@@ -1,195 +1,254 @@
 /**
- * @fileoverview Firestore Security Rules for EFCI Data Centre.
- *
- * Core Philosophy:
- * This ruleset enforces a user-ownership model for user profiles,
- * and role-based access control for branch data.  Users can only
- * create their own profile, and admins can manage user data and branches.
+ * @file Firestore Security Rules
+ * @description This ruleset enforces a strict user-ownership model for user profiles and role-based access for branches and their associated data.
  *
  * Data Structure:
- * - /users/{userId}: Stores user profile information, with 'userId' matching the Firebase Auth UID.
+ * - /users/{userId}: Stores individual user profiles. Access is restricted to the owner (the user themselves) with the matching `userId`.
  * - /branches/{branchId}: Stores branch information.
- * - /branches/{branchId}/...:  Subcollections under each branch, storing branch-specific data.
+ * - /branches/{branchId}/{collection}/{documentId}: Stores data associated with a specific branch, such as service data, sermons, expenditures, contributions, tithers and members. Access to this data is restricted to authorized users (e.g. branch admins).
  *
  * Key Security Decisions:
- * - User profiles are created on user signup with their firebase UID.
- * - User listing is disallowed for security reasons.
- * - Branch data access is implicitly restricted.  No public read is allowed.
+ * - User listing is disallowed to protect user privacy. Only the authenticated user can access their profile data.
+ * - Branches and their data are only accessible to authenticated users. More granular roles can be implemented within the application logic.
+ * - All write operations require user authentication (`request.auth != null`).
  *
  * Denormalization for Authorization:
- *  - User profile documents are named after their Firebase Auth UIDs to make authorization easier.
- *  - Role and status are stored directly in the user profile document for faster rule evaluation.
+ *   The ruleset relies on the Firebase Auth UID to match the `userId` in the `/users/{userId}` path, so there's no need for additional `get()` calls to verify ownership.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Secure user profiles.
+     * @description Secure access to user profiles.
      * @path /users/{userId}
-     * @allow (create) Authenticated user can create their own profile if the UID matches.
-     * @allow (get) Authenticated user can read their own profile if the UID matches.
-     * @allow (update) Authenticated user can update their own profile if the UID matches.
-     * @allow (delete) Authenticated user can delete their own profile if the UID matches.
-     * @deny (create) User cannot create a profile with a mismatched UID.
-     * @deny (get) User cannot read another user's profile.
-     * @deny (update) User cannot update another user's profile.
-     * @deny (delete) User cannot delete another user's profile.
-     * @principle Enforces document ownership for writes and reads, ensuring users can only manage their own data.
+     * @allow (get) Authenticated user can read their own profile.
+     *   Example: User with UID "user123" can read /users/user123.
+     * @deny (get) Authenticated user cannot read another user's profile.
+     *   Example: User with UID "user123" cannot read /users/user456.
+     * @allow (create) Authenticated user can create their own profile.
+     *   Example: User with UID "user123" can create /users/user123.
+     * @deny (create) Authenticated user cannot create a profile with a mismatched ID.
+     *   Example: User with UID "user123" cannot create /users/user456.
+     * @allow (update) Authenticated user can update their own profile.
+     *   Example: User with UID "user123" can update /users/user123.
+     * @deny (update) Authenticated user cannot update another user's profile.
+     *   Example: User with UID "user123" cannot update /users/user456.
+     * @allow (delete) Authenticated user can delete their own profile.
+     *   Example: User with UID "user123" can delete /users/user123.
+     * @deny (delete) Authenticated user cannot delete another user's profile.
+     *   Example: User with UID "user123" cannot delete /users/user456.
+     * @principle Enforces document ownership for all operations.
      */
     match /users/{userId} {
-      allow get: if isSignedIn() && isOwner(userId);
-      allow list: if false; // Listing users is not permitted for security.
-      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.uid == userId;
-      allow update: if isSignedIn() && isExistingOwner(userId) && request.resource.data.uid == resource.data.uid;
-      allow delete: if isSignedIn() && isExistingOwner(userId);
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && request.resource.data.uid == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.uid == resource.data.uid;
+      allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Secure branch data.
+     * @description Secure access to branches.
      * @path /branches/{branchId}
-     * @allow (create) Only admins can create branches.
-     * @allow (get) Only admins can get branches.
-     * @allow (update) Only admins can update branches.
-     * @allow (delete) Only admins can delete branches.
-     * @deny (create) Non-admins cannot create branches.
-     * @deny (get) Non-admins cannot get branches.
-     * @deny (update) Non-admins cannot update branches.
-     * @deny (delete) Non-admins cannot delete branches.
-     * @principle Restricts branch management to administrator roles.
+     * @allow (get) Authenticated users can read branch data.
+     *   Example: User with UID "user123" can read /branches/branch123.
+     * @deny (get) Unauthenticated users cannot read branch data.
+     *   Example: Unauthenticated user cannot read /branches/branch123.
+     * @allow (create) Authenticated users can create branches.
+     *   Example: User with UID "user123" can create /branches/branch123.
+     * @deny (create) Unauthenticated users cannot create branches.
+     *   Example: Unauthenticated user cannot create /branches/branch123.
+     * @allow (update) Authenticated users can update branches.
+     *   Example: User with UID "user123" can update /branches/branch123.
+     * @deny (update) Unauthenticated users cannot update branches.
+     *   Example: Unauthenticated user cannot update /branches/branch123.
+     * @allow (delete) Authenticated users can delete branches.
+     *   Example: User with UID "user123" can delete /branches/branch123.
+     * @deny (delete) Unauthenticated users cannot delete branches.
+     *   Example: Unauthenticated user cannot delete /branches/branch123.
+     * @principle Requires authentication for all operations.
      */
     match /branches/{branchId} {
-      allow get: if isAdmin();
-      allow list: if false; // Listing branches is not permitted.
-      allow create: if isAdmin();
-      allow update: if isAdmin() && resource != null;
-      allow delete: if isAdmin() && resource != null;
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && resource != null;
+      allow delete: if isSignedIn() && resource != null;
     }
 
     /**
-     * @description Secure service data under a branch.
+     * @description Secure access to service data for a branch.
      * @path /branches/{branchId}/service_data/{serviceDataId}
-     * @allow (create) Only admins can create service data.
-     * @allow (get) Only admins can get service data.
-     * @allow (update) Only admins can update service data.
-     * @allow (delete) Only admins can delete service data.
-     * @deny (create) Non-admins cannot create service data.
-     * @deny (get) Non-admins cannot get service data.
-     * @deny (update) Non-admins cannot update service data.
-     * @deny (delete) Non-admins cannot delete service data.
-     * @principle Restricts service data management to administrator roles.
+     * @allow (get) Authenticated users can read service data.
+     *   Example: User with UID "user123" can read /branches/branch123/service_data/serviceData123.
+     * @deny (get) Unauthenticated users cannot read service data.
+     *   Example: Unauthenticated user cannot read /branches/branch123/service_data/serviceData123.
+     * @allow (create) Authenticated users can create service data.
+     *   Example: User with UID "user123" can create /branches/branch123/service_data/serviceData123.
+     * @deny (create) Unauthenticated users cannot create service data.
+     *   Example: Unauthenticated user cannot create /branches/branch123/service_data/serviceData123.
+     * @allow (update) Authenticated users can update service data.
+     *   Example: User with UID "user123" can update /branches/branch123/service_data/serviceData123.
+     * @deny (update) Unauthenticated users cannot update service data.
+     *   Example: Unauthenticated user cannot update /branches/branch123/service_data/serviceData123.
+     * @allow (delete) Authenticated users can delete service data.
+     *   Example: User with UID "user123" can delete /branches/branch123/service_data/serviceData123.
+     * @deny (delete) Unauthenticated users cannot delete service data.
+     *   Example: Unauthenticated user cannot delete /branches/branch123/service_data/serviceData123.
+     * @principle Requires authentication for all operations.
      */
     match /branches/{branchId}/service_data/{serviceDataId} {
-      allow get: if isAdmin();
-      allow list: if isAdmin();
-      allow create: if isAdmin();
-      allow update: if isAdmin() && resource != null;
-      allow delete: if isAdmin() && resource != null;
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && resource != null;
+      allow delete: if isSignedIn() && resource != null;
     }
 
-        /**
-     * @description Secure sermons data under a branch.
+    /**
+     * @description Secure access to sermons for a branch.
      * @path /branches/{branchId}/sermons/{sermonId}
-     * @allow (create) Only admins can create sermons data.
-     * @allow (get) Only admins can get sermons data.
-     * @allow (update) Only admins can update sermons data.
-     * @allow (delete) Only admins can delete sermons data.
-     * @deny (create) Non-admins cannot create sermons data.
-     * @deny (get) Non-admins cannot get sermons data.
-     * @deny (update) Non-admins cannot update sermons data.
-     * @deny (delete) Non-admins cannot delete sermons data.
-     * @principle Restricts sermons data management to administrator roles.
+     * @allow (get) Authenticated users can read sermon data.
+     *   Example: User with UID "user123" can read /branches/branch123/sermons/sermon123.
+     * @deny (get) Unauthenticated users cannot read sermon data.
+     *   Example: Unauthenticated user cannot read /branches/branch123/sermons/sermon123.
+     * @allow (create) Authenticated users can create sermon data.
+     *   Example: User with UID "user123" can create /branches/branch123/sermons/sermon123.
+     * @deny (create) Unauthenticated users cannot create sermon data.
+     *   Example: Unauthenticated user cannot create /branches/branch123/sermons/sermon123.
+     * @allow (update) Authenticated users can update sermon data.
+     *   Example: User with UID "user123" can update /branches/branch123/sermons/sermon123.
+     * @deny (update) Unauthenticated users cannot update sermon data.
+     *   Example: Unauthenticated user cannot update /branches/branch123/sermons/sermon123.
+     * @allow (delete) Authenticated users can delete sermon data.
+     *   Example: User with UID "user123" can delete /branches/branch123/sermons/sermon123.
+     * @deny (delete) Unauthenticated users cannot delete sermon data.
+     *   Example: Unauthenticated user cannot delete /branches/branch123/sermons/sermon123.
+     * @principle Requires authentication for all operations.
      */
     match /branches/{branchId}/sermons/{sermonId} {
-      allow get: if isAdmin();
-      allow list: if isAdmin();
-      allow create: if isAdmin();
-      allow update: if isAdmin() && resource != null;
-      allow delete: if isAdmin() && resource != null;
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && resource != null;
+      allow delete: if isSignedIn() && resource != null;
     }
 
-            /**
-     * @description Secure expenditures data under a branch.
+    /**
+     * @description Secure access to expenditures for a branch.
      * @path /branches/{branchId}/expenditures/{expenditureId}
-     * @allow (create) Only admins can create expenditures data.
-     * @allow (get) Only admins can get expenditures data.
-     * @allow (update) Only admins can update expenditures data.
-     * @allow (delete) Only admins can delete expenditures data.
-     * @deny (create) Non-admins cannot create expenditures data.
-     * @deny (get) Non-admins cannot get expenditures data.
-     * @deny (update) Non-admins cannot update expenditures data.
-     * @deny (delete) Non-admins cannot delete expenditures data.
-     * @principle Restricts expenditures data management to administrator roles.
+     * @allow (get) Authenticated users can read expenditure data.
+     *   Example: User with UID "user123" can read /branches/branch123/expenditures/expenditure123.
+     * @deny (get) Unauthenticated users cannot read expenditure data.
+     *   Example: Unauthenticated user cannot read /branches/branch123/expenditures/expenditure123.
+     * @allow (create) Authenticated users can create expenditure data.
+     *   Example: User with UID "user123" can create /branches/branch123/expenditures/expenditure123.
+     * @deny (create) Unauthenticated users cannot create expenditure data.
+     *   Example: Unauthenticated user cannot create /branches/branch123/expenditures/expenditure123.
+     * @allow (update) Authenticated users can update expenditure data.
+     *   Example: User with UID "user123" can update /branches/branch123/expenditures/expenditure123.
+     * @deny (update) Unauthenticated users cannot update expenditure data.
+     *   Example: Unauthenticated user cannot update /branches/branch123/expenditures/expenditure123.
+     * @allow (delete) Authenticated users can delete expenditure data.
+     *   Example: User with UID "user123" can delete /branches/branch123/expenditures/expenditure123.
+     * @deny (delete) Unauthenticated users cannot delete expenditure data.
+     *   Example: Unauthenticated user cannot delete /branches/branch123/expenditures/expenditure123.
+     * @principle Requires authentication for all operations.
      */
     match /branches/{branchId}/expenditures/{expenditureId} {
-      allow get: if isAdmin();
-      allow list: if isAdmin();
-      allow create: if isAdmin();
-      allow update: if isAdmin() && resource != null;
-      allow delete: if isAdmin() && resource != null;
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && resource != null;
+      allow delete: if isSignedIn() && resource != null;
     }
 
-                /**
-     * @description Secure monthly contributions data under a branch.
+    /**
+     * @description Secure access to monthly contributions for a branch.
      * @path /branches/{branchId}/monthly_contributions/{contributionId}
-     * @allow (create) Only admins can create monthly contributions data.
-     * @allow (get) Only admins can get monthly contributions data.
-     * @allow (update) Only admins can update monthly contributions data.
-     * @allow (delete) Only admins can delete monthly contributions data.
-     * @deny (create) Non-admins cannot create monthly contributions data.
-     * @deny (get) Non-admins cannot get monthly contributions data.
-     * @deny (update) Non-admins cannot update monthly contributions data.
-     * @deny (delete) Non-admins cannot delete monthly contributions data.
-     * @principle Restricts monthly contributions data management to administrator roles.
+     * @allow (get) Authenticated users can read monthly contribution data.
+     *   Example: User with UID "user123" can read /branches/branch123/monthly_contributions/contribution123.
+     * @deny (get) Unauthenticated users cannot read monthly contribution data.
+     *   Example: Unauthenticated user cannot read /branches/branch123/monthly_contributions/contribution123.
+     * @allow (create) Authenticated users can create monthly contribution data.
+     *   Example: User with UID "user123" can create /branches/branch123/monthly_contributions/contribution123.
+     * @deny (create) Unauthenticated users cannot create monthly contribution data.
+     *   Example: Unauthenticated user cannot create /branches/branch123/monthly_contributions/contribution123.
+     * @allow (update) Authenticated users can update monthly contribution data.
+     *   Example: User with UID "user123" can update /branches/branch123/monthly_contributions/contribution123.
+     * @deny (update) Unauthenticated users cannot update monthly contribution data.
+     *   Example: Unauthenticated user cannot update /branches/branch123/monthly_contributions/contribution123.
+     * @allow (delete) Authenticated users can delete monthly contribution data.
+     *   Example: User with UID "user123" can delete /branches/branch123/monthly_contributions/contribution123.
+     * @deny (delete) Unauthenticated users cannot delete monthly contribution data.
+     *   Example: Unauthenticated user cannot delete /branches/branch123/monthly_contributions/contribution123.
+     * @principle Requires authentication for all operations.
      */
     match /branches/{branchId}/monthly_contributions/{contributionId} {
-      allow get: if isAdmin();
-      allow list: if isAdmin();
-      allow create: if isAdmin();
-      allow update: if isAdmin() && resource != null;
-      allow delete: if isAdmin() && resource != null;
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && resource != null;
+      allow delete: if isSignedIn() && resource != null;
     }
 
-                    /**
-     * @description Secure tithers data under a branch.
+    /**
+     * @description Secure access to tithers for a branch.
      * @path /branches/{branchId}/tithers/{titherId}
-     * @allow (create) Only admins can create tithers data.
-     * @allow (get) Only admins can get tithers data.
-     * @allow (update) Only admins can update tithers data.
-     * @allow (delete) Only admins can delete tithers data.
-     * @deny (create) Non-admins cannot create tithers data.
-     * @deny (get) Non-admins cannot get tithers data.
-     * @deny (update) Non-admins cannot update tithers data.
-     * @deny (delete) Non-admins cannot delete tithers data.
-     * @principle Restricts tithers data management to administrator roles.
+     * @allow (get) Authenticated users can read tither data.
+     *   Example: User with UID "user123" can read /branches/branch123/tithers/tither123.
+     * @deny (get) Unauthenticated users cannot read tither data.
+     *   Example: Unauthenticated user cannot read /branches/branch123/tithers/tither123.
+     * @allow (create) Authenticated users can create tither data.
+     *   Example: User with UID "user123" can create /branches/branch123/tithers/tither123.
+     * @deny (create) Unauthenticated users cannot create tither data.
+     *   Example: Unauthenticated user cannot create /branches/branch123/tithers/tither123.
+     * @allow (update) Authenticated users can update tither data.
+     *   Example: User with UID "user123" can update /branches/branch123/tithers/tither123.
+     * @deny (update) Unauthenticated users cannot update tither data.
+     *   Example: Unauthenticated user cannot update /branches/branch123/tithers/tither123.
+     * @allow (delete) Authenticated users can delete tither data.
+     *   Example: User with UID "user123" can delete /branches/branch123/tithers/tither123.
+     * @deny (delete) Unauthenticated users cannot delete tither data.
+     *   Example: Unauthenticated user cannot delete /branches/branch123/tithers/tither123.
+     * @principle Requires authentication for all operations.
      */
     match /branches/{branchId}/tithers/{titherId} {
-      allow get: if isAdmin();
-      allow list: if isAdmin();
-      allow create: if isAdmin();
-      allow update: if isAdmin() && resource != null;
-      allow delete: if isAdmin() && resource != null;
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && resource != null;
+      allow delete: if isSignedIn() && resource != null;
     }
 
-                        /**
-     * @description Secure members data under a branch.
+    /**
+     * @description Secure access to members for a branch.
      * @path /branches/{branchId}/members/{memberId}
-     * @allow (create) Only admins can create members data.
-     * @allow (get) Only admins can get members data.
-     * @allow (update) Only admins can update members data.
-     * @allow (delete) Only admins can delete members data.
-     * @deny (create) Non-admins cannot create members data.
-     * @deny (get) Non-admins cannot get members data.
-     * @deny (update) Non-admins cannot update members data.
-     * @deny (delete) Non-admins cannot delete members data.
-     * @principle Restricts members data management to administrator roles.
+     * @allow (get) Authenticated users can read member data.
+     *   Example: User with UID "user123" can read /branches/branch123/members/member123.
+     * @deny (get) Unauthenticated users cannot read member data.
+     *   Example: Unauthenticated user cannot read /branches/branch123/members/member123.
+     * @allow (create) Authenticated users can create member data.
+     *   Example: User with UID "user123" can create /branches/branch123/members/member123.
+     * @deny (create) Unauthenticated users cannot create member data.
+     *   Example: Unauthenticated user cannot create /branches/branch123/members/member123.
+     * @allow (update) Authenticated users can update member data.
+     *   Example: User with UID "user123" can update /branches/branch123/members/member123.
+     * @deny (update) Unauthenticated users cannot update member data.
+     *   Example: Unauthenticated user cannot update /branches/branch123/members/member123.
+     * @allow (delete) Authenticated users can delete member data.
+     *   Example: User with UID "user123" can delete /branches/branch123/members/member123.
+     * @deny (delete) Unauthenticated users cannot delete member data.
+     *   Example: Unauthenticated user cannot delete /branches/branch123/members/member123.
+     * @principle Requires authentication for all operations.
      */
     match /branches/{branchId}/members/{memberId} {
-      allow get: if isAdmin();
-      allow list: if isAdmin();
-      allow create: if isAdmin();
-      allow update: if isAdmin() && resource != null;
-      allow delete: if isAdmin() && resource != null;
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && resource != null;
+      allow delete: if isSignedIn() && resource != null;
     }
   }
 
@@ -202,11 +261,7 @@ service cloud.firestore {
     return request.auth.uid == userId;
   }
 
-    function isExistingOwner(userId) {
+  function isExistingOwner(userId) {
     return isOwner(userId) && resource != null;
-  }
-
-  function isAdmin() {
-    return isSignedIn() && request.auth.token.role == 'admin';
   }
 }

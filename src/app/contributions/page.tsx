@@ -23,6 +23,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAppStore } from '@/hooks/use-store';
+import AccessDenied from '@/components/access-denied';
 
 const FormSchema = z.object({
   monthYear: z.date({ required_error: "A month/year is required." }),
@@ -44,7 +45,7 @@ const defaultFormValues: Partial<ContributionRecord> = {
 
 export default function ContributionsPage() {
   const { toast } = useToast();
-  const { incomeRecords, contributionRecords, addContributionRecord, updateContributionRecord } = useAppStore();
+  const { userRole, incomeRecords, contributionRecords, addContributionRecord, updateContributionRecord } = useAppStore();
   const [editingRecordIndex, setEditingRecordIndex] = useState<number | null>(null);
   const [isMonthPickerOpen, setMonthPickerOpen] = useState(false);
   const [isDepositDatePickerOpen, setDepositDatePickerOpen] = useState(false);
@@ -55,6 +56,10 @@ export default function ContributionsPage() {
   });
 
   const isEditing = editingRecordIndex !== null;
+
+  if (userRole === 'admin') {
+    return <AccessDenied title="Read-only Access" message="As an admin, you can view branch data but not log new entries. Switch to the 'Branch' role to manage contributions." />;
+  }
 
   function handleCalculate() {
     const selectedMonthYear = form.getValues("monthYear");
@@ -207,6 +212,7 @@ export default function ContributionsPage() {
                                     selected={field.value}
                                     onSelect={(date) => { field.onChange(date); setDepositDatePickerOpen(false); }}
                                     disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
+                                    captionLayout="dropdown-buttons" fromYear={new Date().getFullYear() - 10} toYear={new Date().getFullYear()}
                                     initialFocus
                                 />
                                 </PopoverContent>

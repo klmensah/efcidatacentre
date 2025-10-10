@@ -28,9 +28,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
+import { useAppStore } from '@/hooks/use-store';
 
 const FormSchema = z.object({
   reportType: z.enum(['income_summary', 'expenditure_summary', 'income_vs_expenditure', 'tithers', 'monthly_contributions']),
+  branch: z.string().optional(),
   startDate: z.date({
     required_error: "A start date is required.",
   }),
@@ -44,6 +46,7 @@ export default function ReportsPage() {
   const { toast } = useToast();
   const [isStartDatePickerOpen, setStartDatePickerOpen] = useState(false);
   const [isEndDatePickerOpen, setEndDatePickerOpen] = useState(false);
+  const { userRole } = useAppStore();
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
@@ -68,7 +71,7 @@ export default function ReportsPage() {
         <CardContent>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <div className="grid md:grid-cols-3 gap-6 items-end">
+              <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 items-end">
                 <FormField
                   control={form.control}
                   name="reportType"
@@ -93,6 +96,31 @@ export default function ReportsPage() {
                     </FormItem>
                   )}
                 />
+                 {userRole === 'admin' && (
+                  <FormField
+                    control={form.control}
+                    name="branch"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Branch</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select a branch" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="all">All Branches</SelectItem>
+                            <SelectItem value="headquarters">Headquarters</SelectItem>
+                            <SelectItem value="kumasi">Kumasi Branch</SelectItem>
+                            <SelectItem value="takoradi">Takoradi Branch</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
                  <FormField
                   control={form.control}
                   name="startDate"

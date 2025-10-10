@@ -25,6 +25,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Combobox } from '@/components/ui/combobox';
 import { useAppStore } from '@/hooks/use-store';
+import AccessDenied from '@/components/access-denied';
 
 const FormSchema = z.object({
   date: z.date({ required_error: "A date is required." }),
@@ -41,7 +42,7 @@ const defaultFormValues: Partial<TitherFormValues> = {
 
 export default function TithersPage() {
   const { toast } = useToast();
-  const { tithers, addTither, updateTither, members } = useAppStore();
+  const { userRole, tithers, addTither, updateTither, members } = useAppStore();
   const [editingTitherIndex, setEditingTitherIndex] = useState<number | null>(null);
   const [isDatePickerOpen, setDatePickerOpen] = useState(false);
 
@@ -51,6 +52,10 @@ export default function TithersPage() {
   });
   
   const isEditing = editingTitherIndex !== null;
+
+  if (userRole === 'admin') {
+    return <AccessDenied title="Read-only Access" message="As an admin, you can view branch data but not log new entries. Switch to the 'Branch' role to manage tithers." />;
+  }
 
   const memberOptions = useMemo(() => members.map(member => ({
     label: member.fullName,

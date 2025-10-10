@@ -8,23 +8,13 @@ import AttendanceChart from '@/components/dashboard/attendance-chart';
 import { attendanceData, incomeData } from '@/lib/mock-data';
 import DataAnalysisClient from '@/components/dashboard/data-analysis-client';
 import { useAppStore } from '@/hooks/use-store';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import AccessDenied from '@/components/access-denied';
 
 export default function AdminDashboardPage() {
   const { userRole } = useAppStore();
 
   if (userRole !== 'admin') {
-    return (
-        <div className="flex items-center justify-center h-full">
-            <Alert variant="destructive" className="max-w-md">
-                <Shield className="h-4 w-4" />
-                <AlertTitle>Access Denied</AlertTitle>
-                <AlertDescription>
-                    You do not have permission to view this page. Please switch to an admin role.
-                </AlertDescription>
-            </Alert>
-        </div>
-    );
+    return <AccessDenied message="You do not have permission to view this page. Please switch to an admin role to see the consolidated dashboard." />;
   }
 
   return (

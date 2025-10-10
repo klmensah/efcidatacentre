@@ -32,6 +32,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAppStore } from '@/hooks/use-store';
+import AccessDenied from '@/components/access-denied';
 
 const FormSchema = z.object({
   expenditureType: z.enum(['equipment', 'light_bill', 'water_bill', 'decor', 'salaries', 'maintenance', 'miscellaneous', 'other']),
@@ -56,7 +57,7 @@ const defaultFormValues: Partial<ExpenditureRecord> = {
 
 export default function ExpendituresPage() {
   const { toast } = useToast();
-  const { expenditureRecords, addExpenditureRecord, updateExpenditureRecord } = useAppStore();
+  const { userRole, expenditureRecords, addExpenditureRecord, updateExpenditureRecord } = useAppStore();
   const [editingRecordIndex, setEditingRecordIndex] = useState<number | null>(null);
   const [isApprovalDatePickerOpen, setApprovalDatePickerOpen] = useState(false);
   const [isPaymentDatePickerOpen, setPaymentDatePickerOpen] = useState(false);
@@ -67,6 +68,10 @@ export default function ExpendituresPage() {
   });
 
   const isEditing = editingRecordIndex !== null;
+  
+  if (userRole === 'admin') {
+    return <AccessDenied title="Read-only Access" message="As an admin, you can view branch data but not log new entries. Switch to the 'Branch' role to manage expenditures." />;
+  }
 
   function handleEdit(index: number) {
     const recordToEdit = expenditureRecords[index];

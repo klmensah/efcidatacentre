@@ -32,6 +32,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAppStore } from '@/hooks/use-store';
+import AccessDenied from '@/components/access-denied';
 
 const FormSchema = z.object({
   serviceDate: z.date({ required_error: "A service date is required." }),
@@ -77,7 +78,7 @@ const defaultFormValues: Partial<ServiceRecord> = {
 
 export default function ServicesPage() {
   const { toast } = useToast();
-  const { serviceRecords, addServiceRecord, updateServiceRecord } = useAppStore();
+  const { userRole, serviceRecords, addServiceRecord, updateServiceRecord } = useAppStore();
   const [editingRecordIndex, setEditingRecordIndex] = useState<number | null>(null);
   const [isDatePickerOpen, setDatePickerOpen] = useState(false);
   
@@ -97,6 +98,9 @@ export default function ServicesPage() {
     form.setValue('attendance.total', total);
   }, [male, female, children, form]);
 
+  if (userRole === 'admin') {
+    return <AccessDenied title="Read-only Access" message="As an admin, you can view branch data but not log new entries. Switch to the 'Branch' role to manage services." />;
+  }
 
   function handleEdit(index: number) {
     const recordToEdit = serviceRecords[index];

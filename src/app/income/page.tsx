@@ -32,6 +32,7 @@ import { Input } from '@/components/ui/input';
 import { tithersData, type Tither } from '@/lib/mock-data';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAppStore } from '@/hooks/use-store';
+import AccessDenied from '@/components/access-denied';
 
 const FormSchema = z.object({
   serviceDate: z.date({ required_error: "A service date is required." }),
@@ -63,7 +64,7 @@ const defaultFormValues = {
 
 export default function IncomePage() {
   const { toast } = useToast();
-  const { incomeRecords, addIncomeRecord, updateIncomeRecord } = useAppStore();
+  const { userRole, incomeRecords, addIncomeRecord, updateIncomeRecord } = useAppStore();
   const [loadedTithers, setLoadedTithers] = useState<Tither[]>([]);
   const [showTithers, setShowTithers] = useState(false);
   const [editingRecordIndex, setEditingRecordIndex] = useState<number | null>(null);
@@ -77,6 +78,10 @@ export default function IncomePage() {
 
   const serviceDate = form.watch("serviceDate");
   const isEditing = editingRecordIndex !== null;
+
+  if (userRole === 'admin') {
+    return <AccessDenied title="Read-only Access" message="As an admin, you can view branch data but not log new entries. Switch to the 'Branch' role to manage income." />;
+  }
 
   function handleLoadTithers() {
     if (!serviceDate) {

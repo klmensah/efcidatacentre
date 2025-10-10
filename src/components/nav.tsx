@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   DollarSign,
   Shield,
+  UserCheck,
 } from 'lucide-react';
 import {
   SidebarMenu,
@@ -19,6 +20,7 @@ import {
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useUser } from '@/firebase';
 
 const navItems = [
   { href: '/', label: 'Dashboard', icon: <LayoutDashboard /> },
@@ -33,46 +35,54 @@ const navItems = [
 
 const adminNavItems = [
     { href: '/admin', label: 'Admin Dashboard', icon: <Shield /> },
+    { href: '/admin/approvals', label: 'User Approvals', icon: <UserCheck /> },
 ]
 
 export function Nav() {
   const pathname = usePathname();
+  const { profile } = useUser();
+  const userRole = profile?.role;
 
   return (
     <>
-    <SidebarMenu>
-      {navItems.map((item) => (
-        <SidebarMenuItem key={item.href}>
-          <SidebarMenuButton
-            asChild
-            isActive={pathname === item.href}
-            tooltip={item.label}
-          >
-            <Link href={item.href}>
-              {item.icon}
-              <span>{item.label}</span>
-            </Link>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      ))}
-    </SidebarMenu>
-    <SidebarSeparator />
-    <SidebarMenu>
-         {adminNavItems.map((item) => (
-        <SidebarMenuItem key={item.href}>
+      <SidebarMenu>
+        {navItems.map((item) => (
+          <SidebarMenuItem key={item.href}>
             <SidebarMenuButton
-                asChild
-                isActive={pathname === item.href}
-                tooltip={item.label}
+              asChild
+              isActive={pathname === item.href}
+              tooltip={item.label}
             >
-                <Link href={item.href}>
+              <Link href={item.href}>
                 {item.icon}
                 <span>{item.label}</span>
-                </Link>
+              </Link>
             </SidebarMenuButton>
-        </SidebarMenuItem>
-      ))}
-    </SidebarMenu>
+          </SidebarMenuItem>
+        ))}
+      </SidebarMenu>
+
+      {userRole === 'admin' && (
+        <>
+          <SidebarSeparator />
+          <SidebarMenu>
+            {adminNavItems.map((item) => (
+              <SidebarMenuItem key={item.href}>
+                <SidebarMenuButton
+                  asChild
+                  isActive={pathname === item.href}
+                  tooltip={item.label}
+                >
+                  <Link href={item.href}>
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+        </>
+      )}
     </>
   );
 }

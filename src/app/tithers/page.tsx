@@ -26,6 +26,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Combobox } from '@/components/ui/combobox';
 import { useAppStore } from '@/hooks/use-store';
 import AccessDenied from '@/components/access-denied';
+import { useUser } from '@/firebase';
 
 const FormSchema = z.object({
   date: z.date({ required_error: "A date is required." }),
@@ -42,7 +43,9 @@ const defaultFormValues: Partial<TitherFormValues> = {
 
 export default function TithersPage() {
   const { toast } = useToast();
-  const { userRole, tithers, addTither, updateTither, members } = useAppStore();
+  const { profile } = useUser();
+  const userRole = profile?.role;
+  const { tithers, addTither, updateTither, members } = useAppStore();
   const [editingTitherIndex, setEditingTitherIndex] = useState<number | null>(null);
   const [isDatePickerOpen, setDatePickerOpen] = useState(false);
 

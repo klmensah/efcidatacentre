@@ -29,6 +29,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { useAppStore } from '@/hooks/use-store';
+import { useUser } from '@/firebase';
 
 const FormSchema = z.object({
   reportType: z.enum(['income_summary', 'expenditure_summary', 'income_vs_expenditure', 'tithers', 'monthly_contributions']),
@@ -46,7 +47,8 @@ export default function ReportsPage() {
   const { toast } = useToast();
   const [isStartDatePickerOpen, setStartDatePickerOpen] = useState(false);
   const [isEndDatePickerOpen, setEndDatePickerOpen] = useState(false);
-  const { userRole } = useAppStore();
+  const { profile } = useUser();
+  const userRole = profile?.role;
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
@@ -250,3 +252,4 @@ export default function ReportsPage() {
 }
 
     
+

@@ -26,6 +26,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Member } from '@/lib/types';
 import { useAppStore } from '@/hooks/use-store';
 import AccessDenied from '@/components/access-denied';
+import { useUser } from '@/firebase';
 
 
 const FormSchema = z.object({
@@ -57,7 +58,9 @@ const defaultFormValues: Partial<MemberFormValues> = {
 
 export default function MembersPage() {
   const { toast } = useToast();
-  const { userRole, members, addMember, updateMember } = useAppStore();
+  const { profile } = useUser();
+  const userRole = profile?.role;
+  const { members, addMember, updateMember } = useAppStore();
   const [editingMemberIndex, setEditingMemberIndex] = useState<number | null>(null);
   const [isDatePickerOpen, setDatePickerOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');

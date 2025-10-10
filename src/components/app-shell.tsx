@@ -18,15 +18,17 @@ import { Church, Briefcase, Shield, Home, LogOut } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAppStore } from '@/hooks/use-store';
 import { Label } from '@/components/ui/label';
-import { useAuth } from '@/firebase';
+import { useAuth, useUser } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import { Button } from './ui/button';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setSidebarOpen] = React.useState(true);
   const pathname = usePathname();
-  const { userRole, setUserRole, branchName, setBranchName } = useAppStore();
+  const { profile } = useUser();
+  const { branchName, setBranchName } = useAppStore();
   const auth = useAuth();
+  const userRole = profile?.role;
 
   React.useEffect(() => {
     const getInitialSidebarState = () => {
@@ -55,14 +57,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </SidebarHeader>
         <SidebarContent>
           <div className='p-2 flex flex-col gap-2'>
-            <Label htmlFor="branch-name" className='text-xs text-muted-foreground'>Branch Name</Label>
+            <Label htmlFor="branch-name" className='text-xs text-muted-foreground'>
+              {userRole === 'admin' ? 'Viewing As' : 'Branch Name'}
+            </Label>
             <div className='relative'>
-              <Home className='absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground' />
+              <div className='absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground'>
+                {userRole === 'admin' ? <Shield /> : <Home />}
+              </div>
+              
               <SidebarInput 
                 id="branch-name"
                 className='pl-8'
-                value={branchName}
-                onChange={(e) => setBranchName(e.target.value)}
+                value={userRole === 'admin' ? 'Admin' : branchName}
+                onChange={(e) => userRole === 'branch' && setBranchName(e.target.value)}
+                readOnly={userRole === 'admin'}
               />
             </div>
           </div>

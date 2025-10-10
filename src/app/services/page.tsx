@@ -33,6 +33,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAppStore } from '@/hooks/use-store';
 import AccessDenied from '@/components/access-denied';
+import { useUser } from '@/firebase';
 
 const FormSchema = z.object({
   serviceDate: z.date({ required_error: "A service date is required." }),
@@ -78,7 +79,9 @@ const defaultFormValues: Partial<ServiceRecord> = {
 
 export default function ServicesPage() {
   const { toast } = useToast();
-  const { userRole, serviceRecords, addServiceRecord, updateServiceRecord } = useAppStore();
+  const { profile } = useUser();
+  const userRole = profile?.role;
+  const { serviceRecords, addServiceRecord, updateServiceRecord } = useAppStore();
   const [editingRecordIndex, setEditingRecordIndex] = useState<number | null>(null);
   const [isDatePickerOpen, setDatePickerOpen] = useState(false);
   

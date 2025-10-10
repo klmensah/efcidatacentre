@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAppStore } from '@/hooks/use-store';
 import AccessDenied from '@/components/access-denied';
+import { useUser } from '@/firebase';
 
 const FormSchema = z.object({
   monthYear: z.date({ required_error: "A month/year is required." }),
@@ -45,7 +46,9 @@ const defaultFormValues: Partial<ContributionRecord> = {
 
 export default function ContributionsPage() {
   const { toast } = useToast();
-  const { userRole, incomeRecords, contributionRecords, addContributionRecord, updateContributionRecord } = useAppStore();
+  const { profile } = useUser();
+  const userRole = profile?.role;
+  const { incomeRecords, contributionRecords, addContributionRecord, updateContributionRecord } = useAppStore();
   const [editingRecordIndex, setEditingRecordIndex] = useState<number | null>(null);
   const [isMonthPickerOpen, setMonthPickerOpen] = useState(false);
   const [isDepositDatePickerOpen, setDepositDatePickerOpen] = useState(false);

@@ -33,6 +33,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAppStore } from '@/hooks/use-store';
 import AccessDenied from '@/components/access-denied';
+import { useUser } from '@/firebase';
 
 const FormSchema = z.object({
   expenditureType: z.enum(['equipment', 'light_bill', 'water_bill', 'decor', 'salaries', 'maintenance', 'miscellaneous', 'other']),
@@ -57,7 +58,9 @@ const defaultFormValues: Partial<ExpenditureRecord> = {
 
 export default function ExpendituresPage() {
   const { toast } = useToast();
-  const { userRole, expenditureRecords, addExpenditureRecord, updateExpenditureRecord } = useAppStore();
+  const { profile } = useUser();
+  const userRole = profile?.role;
+  const { expenditureRecords, addExpenditureRecord, updateExpenditureRecord } = useAppStore();
   const [editingRecordIndex, setEditingRecordIndex] = useState<number | null>(null);
   const [isApprovalDatePickerOpen, setApprovalDatePickerOpen] = useState(false);
   const [isPaymentDatePickerOpen, setPaymentDatePickerOpen] = useState(false);

@@ -9,11 +9,12 @@ import { attendanceData, incomeData } from '@/lib/mock-data';
 import DataAnalysisClient from '@/components/dashboard/data-analysis-client';
 import { useAppStore } from '@/hooks/use-store';
 import AccessDenied from '@/components/access-denied';
+import { useUser } from '@/firebase';
 
 export default function AdminDashboardPage() {
-  const { userRole } = useAppStore();
+  const { profile } = useUser();
 
-  if (userRole !== 'admin') {
+  if (profile?.role !== 'admin') {
     return <AccessDenied message="You do not have permission to view this page. Please switch to an admin role to see the consolidated dashboard." />;
   }
 

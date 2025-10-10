@@ -33,6 +33,7 @@ import { tithersData, type Tither } from '@/lib/mock-data';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAppStore } from '@/hooks/use-store';
 import AccessDenied from '@/components/access-denied';
+import { useUser } from '@/firebase';
 
 const FormSchema = z.object({
   serviceDate: z.date({ required_error: "A service date is required." }),
@@ -64,7 +65,9 @@ const defaultFormValues = {
 
 export default function IncomePage() {
   const { toast } = useToast();
-  const { userRole, incomeRecords, addIncomeRecord, updateIncomeRecord } = useAppStore();
+  const { profile } = useUser();
+  const userRole = profile?.role;
+  const { incomeRecords, addIncomeRecord, updateIncomeRecord } = useAppStore();
   const [loadedTithers, setLoadedTithers] = useState<Tither[]>([]);
   const [showTithers, setShowTithers] = useState(false);
   const [editingRecordIndex, setEditingRecordIndex] = useState<number | null>(null);

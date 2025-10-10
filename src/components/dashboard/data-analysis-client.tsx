@@ -22,8 +22,10 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Loader2, AlertCircle, Sparkles } from 'lucide-react';
 import { runDataAnomalyAnalysis } from '@/app/actions';
-import { type AnalyzeDataAnomaliesOutput } from '@/ai/flows/analyze-data-anomalies';
+import { type AnalyzeDataAnomaliesInput, type AnalyzeDataAnomaliesOutput } from '@/ai/flows/analyze-data-anomalies';
 import { useToast } from '@/hooks/use-toast';
+import { useAppStore } from '@/hooks/use-store';
+import { subMonths, getMonth, getYear } from 'date-fns';
 
 const FormSchema = z.object({
   reportType: z.enum(['income', 'attendance', 'expenditures']),
@@ -33,6 +35,7 @@ export default function DataAnalysisClient() {
   const [analysisResult, setAnalysisResult] = useState<AnalyzeDataAnomaliesOutput | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
+  const { incomeRecords, expenditureRecords, serviceRecords } = useAppStore();
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
@@ -41,9 +44,61 @@ export default function DataAnalysisClient() {
   async function onSubmit(data: z.infer<typeof FormSchema>) {
     setIsLoading(true);
     setAnalysisResult(null);
+
+    const now = new Date();
+    const currentMonth = getMonth(now);
+    const currentYear = getYear(now);
+    const prevMonthDate = subMonths(now, 1);
+    const prevMonth = getMonth(prevMonthDate);
+    const prevYear = getYear(prevMonthDate);
+
+    let reportData = '';
+    let previousReportData = '';
+
     try {
-      const result = await runDataAnomalyAnalysis(data);
-      setAnalysisResult(result);
+        switch (data.reportType) {
+            case 'income': {
+                const currentMonthIncome = incomeRecords.filter(r => getMonth(new Date(r.serviceDate)) === currentMonth && getYear(new Date(r.serviceDate)) === currentYear);
+                const prevMonthIncome = incomeRecords.filter(r => getMonth(new Date(r.serviceDate)) === prevMonth && getYear(new Date(r.serviceDate)) === prevYear);
+                reportData = JSON.stringify(currentMonthIncome);
+                previousReportData = JSON.stringify(prevMonthIncome);
+                break;
+            }
+            case 'attendance': {
+                const currentMonthAttendance = serviceRecords.filter(r => getMonth(new Date(r.serviceDate)) === currentMonth && getYear(new Date(r.serviceDate)) === currentYear).map(r => r.attendance);
+                const prevMonthAttendance = serviceRecords.filter(r => getMonth(new Date(r.serviceDate)) === prevMonth && getYear(new Date(r.serviceDate)) === prevYear).map(r => r.attendance);
+                reportData = JSON.stringify(currentMonthAttendance);
+                previousReportData = JSON.stringify(prevMonthAttendance);
+                break;
+            }
+            case 'expenditures': {
+                const currentMonthExpenditures = expenditureRecords.filter(r => getMonth(new Date(r.paymentDate)) === currentMonth && getYear(new Date(r.paymentDate)) === currentYear);
+                const prevMonthExpenditures = expenditureRecords.filter(r => getMonth(new Date(r.paymentDate)) === prevMonth && getYear(new Date(r.paymentDate)) === prevYear);
+                reportData = JSON.stringify(currentMonthExpenditures);
+                previousReportData = JSON.stringify(prevMonthExpenditures);
+                break;
+            }
+        }
+        
+        if (!reportData || reportData === '[]') {
+            toast({
+                variant: 'destructive',
+                title: 'Not Enough Data',
+                description: `There is no data for the current month for the selected report type.`,
+            });
+            setIsLoading(false);
+            return;
+        }
+
+        const analysisInput: AnalyzeDataAnomaliesInput = {
+            reportType: data.reportType,
+            reportData,
+            previousReportData,
+        };
+
+        const result = await runDataAnomalyAnalysis(analysisInput);
+        setAnalysisResult(result);
+
     } catch (error) {
       console.error(error);
       toast({
@@ -59,7 +114,7 @@ export default function DataAnalysisClient() {
   return (
     <div className="flex flex-col gap-6">
       <p className="text-muted-foreground">
-        Select a report type to analyze for anomalies. The AI will identify unusual patterns and provide suggestions.
+        Select a report type to analyze for anomalies. The AI will identify unusual patterns and provide suggestions based on the current and previous month's data.
       </p>
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="flex items-end gap-4">
@@ -104,22 +159,30 @@ export default function DataAnalysisClient() {
             <AlertCircle className="h-4 w-4" />
             <AlertTitle className="font-headline">Anomalies Detected</AlertTitle>
             <AlertDescription>
-              <ul className="list-disc pl-5 mt-2 space-y-1">
-                {analysisResult.anomalies.map((item, index) => (
-                  <li key={index}>{item}</li>
-                ))}
-              </ul>
+              {analysisResult.anomalies.length > 0 ? (
+                <ul className="list-disc pl-5 mt-2 space-y-1">
+                  {analysisResult.anomalies.map((item, index) => (
+                    <li key={index}>{item}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2">No significant anomalies were detected in the data.</p>
+              )}
             </AlertDescription>
           </Alert>
           <Alert>
             <Sparkles className="h-4 w-4" />
             <AlertTitle className="font-headline">AI Suggestions</AlertTitle>
             <AlertDescription>
-              <ul className="list-disc pl-5 mt-2 space-y-1">
-                {analysisResult.suggestions.map((item, index) => (
-                  <li key={index}>{item}</li>
-                ))}
-              </ul>
+             {analysisResult.suggestions.length > 0 ? (
+                <ul className="list-disc pl-5 mt-2 space-y-1">
+                    {analysisResult.suggestions.map((item, index) => (
+                    <li key={index}>{item}</li>
+                    ))}
+                </ul>
+                ) : (
+                <p className="mt-2">No specific suggestions at this time.</p>
+                )}
             </AlertDescription>
           </Alert>
         </div>

@@ -38,7 +38,7 @@ export function Combobox({
 }: ComboboxProps) {
   const [open, setOpen] = React.useState(false)
 
-  const selectedOption = options.find((option) => option.value.toLowerCase() === value.toLowerCase())
+  const selectedOption = options.find((option) => option.value.toLowerCase() === value?.toLowerCase())
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -49,7 +49,7 @@ export function Combobox({
           aria-expanded={open}
           className="w-full justify-between font-normal"
         >
-          {selectedOption ? selectedOption.label : placeholder}
+          {value ? (selectedOption ? selectedOption.label : value) : placeholder}
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
@@ -57,8 +57,8 @@ export function Combobox({
         <Command>
           <CommandInput 
             placeholder={searchPlaceholder}
-            onInput={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)}
             value={value}
+            onValueChange={onChange}
           />
           <CommandEmpty>{emptyPlaceholder}</CommandEmpty>
           <CommandList>
@@ -68,15 +68,14 @@ export function Combobox({
                   key={option.value}
                   value={option.value}
                   onSelect={(currentValue) => {
-                    const newValue = currentValue.toLowerCase() === value.toLowerCase() ? "" : option.value;
-                    onChange(newValue);
-                    setOpen(false);
+                    onChange(currentValue === value ? "" : currentValue)
+                    setOpen(false)
                   }}
                 >
                   <Check
                     className={cn(
                       "mr-2 h-4 w-4",
-                      value.toLowerCase() === option.value.toLowerCase() ? "opacity-100" : "opacity-0"
+                      value === option.value ? "opacity-100" : "opacity-0"
                     )}
                   />
                   {option.label}

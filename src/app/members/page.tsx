@@ -61,7 +61,7 @@ export default function MembersPage() {
 
   const form = useForm<MemberFormValues>({
     resolver: zodResolver(FormSchema),
-    defaultValues,
+    defaultValues: defaultFormValues,
   });
 
   const isEditing = editingMemberIndex !== null;

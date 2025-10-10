@@ -38,24 +38,19 @@ export const useUser = () => {
 
         if (!userDoc.exists()) {
           // New user, create their profile
+          const isAdmin = process.env.NEXT_PUBLIC_ADMIN_EMAIL === firebaseUser.email;
+
           const newUserProfile: UserProfile = {
             uid: firebaseUser.uid,
             email: firebaseUser.email,
             displayName: firebaseUser.displayName,
             photoURL: firebaseUser.photoURL,
-            role: 'branch', // Default role
-            status: 'pending', // Awaiting admin approval
+            role: isAdmin ? 'admin' : 'branch',
+            status: isAdmin ? 'approved' : 'pending',
             createdAt: serverTimestamp(),
             lastLoginAt: serverTimestamp(),
           };
-          // Check if this is the very first user
-          const querySnapshot = await getDoc(doc(firestore, 'users', 'admin_exists'));
-          if (!querySnapshot.exists()) {
-            newUserProfile.role = 'admin';
-            newUserProfile.status = 'approved';
-            await setDoc(doc(firestore, 'users', 'admin_exists'), { exists: true });
-          }
-
+          
           await setDoc(userRef, newUserProfile);
         } else {
           // Existing user, update last login

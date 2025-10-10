@@ -13,7 +13,8 @@ import { useToast } from '@/hooks/use-toast';
 import { type UserProfile } from '@/firebase/auth/use-user';
 import { useUser } from '@/firebase';
 import AccessDenied from '@/components/access-denied';
-import { errorEmitter, FirestorePermissionError } from '@/firebase';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 export default function ApprovalsPage() {
   const firestore = useFirestore();
@@ -32,13 +33,12 @@ export default function ApprovalsPage() {
     const userRef = doc(firestore, 'users', uid);
     const updateData = { status: status };
 
+    toast({
+        title: 'User Updated',
+        description: `User has been ${status}.`,
+    });
+
     updateDoc(userRef, updateData)
-      .then(() => {
-        toast({
-          title: 'User Updated',
-          description: `User has been ${status}.`,
-        });
-      })
       .catch((serverError) => {
         const permissionError = new FirestorePermissionError({
             path: userRef.path,

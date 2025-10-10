@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useFirebase } from '@/firebase';
@@ -5,6 +6,8 @@ import { useDoc } from '@/firebase/firestore/use-doc';
 import { doc, setDoc, getDoc, serverTimestamp, DocumentReference } from 'firebase/firestore';
 import { useEffect, useMemo } from 'react';
 import { User as FirebaseUser } from 'firebase/auth';
+import { errorEmitter } from '../error-emitter';
+import { FirestorePermissionError } from '../errors';
 
 export type UserProfile = {
   uid: string;
@@ -28,18 +31,14 @@ export const useUser = () => {
   const { data: profile, isLoading: isProfileLoading, error: profileError } = useDoc<UserProfile>(userDocRef);
 
   useEffect(() => {
-    const handleUser = async (firebaseUser: FirebaseUser | null) => {
+    const handleUser = (firebaseUser: FirebaseUser | null) => {
       if (!firebaseUser || !firestore) return;
 
       const userRef = doc(firestore, 'users', firebaseUser.uid);
 
-      try {
-        const userDoc = await getDoc(userRef);
-
+      getDoc(userRef).then(userDoc => {
         if (!userDoc.exists()) {
-          // New user, create their profile
           const isAdmin = process.env.NEXT_PUBLIC_ADMIN_EMAIL === firebaseUser.email;
-
           const newUserProfile: UserProfile = {
             uid: firebaseUser.uid,
             email: firebaseUser.email,
@@ -50,15 +49,36 @@ export const useUser = () => {
             createdAt: serverTimestamp(),
             lastLoginAt: serverTimestamp(),
           };
-          
-          await setDoc(userRef, newUserProfile);
+
+          setDoc(userRef, newUserProfile)
+            .catch((serverError) => {
+                const permissionError = new FirestorePermissionError({
+                    path: userRef.path,
+                    operation: 'create',
+                    requestResourceData: newUserProfile,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            });
+
         } else {
-          // Existing user, update last login
-          await setDoc(userRef, { lastLoginAt: serverTimestamp() }, { merge: true });
+          const updateData = { lastLoginAt: serverTimestamp() };
+          setDoc(userRef, updateData, { merge: true })
+            .catch((serverError) => {
+                const permissionError = new FirestorePermissionError({
+                    path: userRef.path,
+                    operation: 'update',
+                    requestResourceData: updateData,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            });
         }
-      } catch (error) {
-        console.error("Error managing user profile in Firestore: ", error);
-      }
+      }).catch((serverError) => {
+        const permissionError = new FirestorePermissionError({
+            path: userRef.path,
+            operation: 'get',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      });
     };
 
     if (user && !isUserLoading) {

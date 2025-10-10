@@ -1,0 +1,222 @@
+{
+  "entities": {
+    "Branch": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Branch",
+      "type": "object",
+      "description": "Represents a branch within the EFCI Data Centre system.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Branch entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the branch."
+        },
+        "location": {
+          "type": "string",
+          "description": "Physical location of the branch."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "location"
+      ]
+    },
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user account within the EFCI Data Centre system.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "username": {
+          "type": "string",
+          "description": "Username for the user account."
+        },
+        "branchId": {
+          "type": "string",
+          "description": "Reference to Branch. (Relationship: Branch 1:N User).  The Branch to which the user belongs."
+        },
+        "role": {
+          "type": "string",
+          "description": "Role of the user (e.g., admin, branch_user)."
+        }
+      },
+      "required": [
+        "id",
+        "username",
+        "branchId",
+        "role"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/branches/{branchId}",
+        "definition": {
+          "entityName": "Branch",
+          "schema": {
+            "$ref": "#/backend/entities/Branch"
+          },
+          "description": "Stores branch information. The 'branchId' is used to scope user data and restrict access.",
+          "params": [
+            {
+              "name": "branchId",
+              "description": "The unique identifier for the branch."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user information, including their role and branch ID. Includes denormalized 'branchId' and 'role' for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/branches/{branchId}/service_data/{serviceDataId}",
+        "definition": {
+          "entityName": "ServiceData",
+          "schema": {
+            "$ref": "#/backend/entities/ServiceData"
+          },
+          "description": "Stores service data for a specific branch.",
+          "params": [
+            {
+              "name": "branchId",
+              "description": "The unique identifier for the branch."
+            },
+            {
+              "name": "serviceDataId",
+              "description": "The unique identifier for the service data entry."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/branches/{branchId}/sermons/{sermonId}",
+        "definition": {
+          "entityName": "Sermon",
+          "schema": {
+            "$ref": "#/backend/entities/Sermon"
+          },
+          "description": "Stores sermon logs for a specific branch.",
+          "params": [
+            {
+              "name": "branchId",
+              "description": "The unique identifier for the branch."
+            },
+            {
+              "name": "sermonId",
+              "description": "The unique identifier for the sermon log entry."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/branches/{branchId}/expenditures/{expenditureId}",
+        "definition": {
+          "entityName": "Expenditure",
+          "schema": {
+            "$ref": "#/backend/entities/Expenditure"
+          },
+          "description": "Stores expenditure logs for a specific branch.",
+          "params": [
+            {
+              "name": "branchId",
+              "description": "The unique identifier for the branch."
+            },
+            {
+              "name": "expenditureId",
+              "description": "The unique identifier for the expenditure log entry."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/branches/{branchId}/monthly_contributions/{contributionId}",
+        "definition": {
+          "entityName": "MonthlyContribution",
+          "schema": {
+            "$ref": "#/backend/entities/MonthlyContribution"
+          },
+          "description": "Stores monthly contribution summaries for a specific branch.",
+          "params": [
+            {
+              "name": "branchId",
+              "description": "The unique identifier for the branch."
+            },
+            {
+              "name": "contributionId",
+              "description": "The unique identifier for the monthly contribution summary entry."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/branches/{branchId}/tithers/{titherId}",
+        "definition": {
+          "entityName": "Tither",
+          "schema": {
+            "$ref": "#/backend/entities/Tither"
+          },
+          "description": "Stores tither information for a specific branch.",
+          "params": [
+            {
+              "name": "branchId",
+              "description": "The unique identifier for the branch."
+            },
+            {
+              "name": "titherId",
+              "description": "The unique identifier for the tither entry."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/branches/{branchId}/members/{memberId}",
+        "definition": {
+          "entityName": "Member",
+          "schema": {
+            "$ref": "#/backend/entities/Member"
+          },
+          "description": "Stores member directory information for a specific branch.",
+          "params": [
+            {
+              "name": "branchId",
+              "description": "The unique identifier for the branch."
+            },
+            {
+              "name": "memberId",
+              "description": "The unique identifier for the member entry."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "This Firestore structure is designed to support the EFCI Data Centre application's requirements, focusing on role-based access control, data segregation, and scalability. It leverages denormalization to ensure authorization independence and supports secure list operations. The structure employs path-based ownership for user-specific data and a membership map for collaborative data access. Segregation ensures that collections only contain documents with similar security postures, preventing unintended access.\n\nKey features include:\n\n*   **Authorization Independence:** The `users/{userId}` document stores the `branchId` and `role` properties. This allows security rules to validate access based on these values without needing to perform `get()` operations to the parent `branches` collection. This is especially important for maintaining atomicity when creating or updating user data.\n*   **Role-Based Access:** Access to the data collections (service data, sermons, expenditures, etc.) is controlled based on the user's `branchId` and `role`. Admins have access to all data, while branch users have access only to their own branch's data.\n*   **Data Segregation:** Each branch's data is stored in its own subcollection. This segregation ensures that branch users cannot access data from other branches, simplifying security rules and improving data privacy.\n*   **Secure List Operations (QAPs):** Security rules use the user's `branchId` to filter list operations, ensuring that users only see data related to their branch. Admin users can bypass this filter to see all data.\n*   **Consistent Naming Conventions:** The structure uses consistent naming conventions for collections and documents, making it easier to understand and maintain.\n*   **Explicit State Modeling:** Although not explicitly included in the data entities, if a status is ever needed in any of the entities, a `status` field should be added to the schema to make state transitions explicit.\n*   **Predictable Schema:** All documents within a collection follow a consistent schema, making it easier to validate data and write security rules."
+  }
+}

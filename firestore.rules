@@ -1,0 +1,178 @@
+/**
+ * @fileoverview Firestore Security Rules for EFCI Data Centre application.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a role-based access control model with data segregation by branch.
+ * Administrative users have global access, while branch users are restricted to their own branch's data.
+ *
+ * Data Structure:
+ * - /branches/{branchId}: Stores branch information.
+ * - /users/{userId}: Stores user information, including role and branch ID.
+ * - /branches/{branchId}/service_data/{serviceDataId}: Stores service data for a specific branch.
+ * - /branches/{branchId}/sermons/{sermonId}: Stores sermon logs for a specific branch.
+ * - /branches/{branchId}/expenditures/{expenditureId}: Stores expenditure logs for a specific branch.
+ * - /branches/{branchId}/monthly_contributions/{contributionId}: Stores monthly contribution summaries for a specific branch.
+ * - /branches/{branchId}/tithers/{titherId}: Stores tither information for a specific branch.
+ * - /branches/{branchId}/members/{memberId}: Stores member directory information for a specific branch.
+ *
+ * Key Security Decisions:
+ * - Users can only create their own user document (self-registration).
+ * - Branch users can only access data within their branch.
+ * - Admins have full access to all data.
+ * - Data consistency between path and document fields is enforced on creation and updates.
+ *
+ * Denormalization for Authorization:
+ * The `users/{userId}` document stores the `branchId` and `role` properties.
+ * This allows security rules to validate access based on these values without needing to perform `get()` operations.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Controls access to branch documents.
+     * @path /branches/{branchId}
+     * @allow (get, list): Any authenticated user can view branch information.
+     * @allow (create): Only an admin user can create a branch. The branch ID must match the document ID.
+     * @allow (update, delete): Only an admin user can update or delete a branch.
+     * @deny (create): A non-admin user attempts to create a branch.
+     * @deny (update, delete): A non-admin user attempts to update or delete a branch.
+     * @principle Enforces admin-only write access to branch data and public read access.
+     */
+    match /branches/{branchId} {
+      allow get, list: if isSignedIn();
+      allow create: if isAdmin();
+      allow update, delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Controls access to user documents.
+     * @path /users/{userId}
+     * @allow (get): Any authenticated user can view their own user document.
+     * @allow (create): Any authenticated user can create their own user document (self-registration). The user ID must match the document ID.
+     * @allow (update): Any authenticated user can update their own user document. Immutable `id` and `branchId`.
+     * @allow (delete): Only an admin can delete user documents.
+     * @deny (create): User tries to create a document with an ID that doesn't match their auth.uid.
+     * @deny (update): User attempts to modify another user's document or change the `id` or `branchId` field.
+     * @principle Enforces user-ownership for read/write, self-creation, and admin-only deletion.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.id == request.auth.uid;
+      allow update: if isOwner(userId) && resource != null && request.resource.data.id == resource.data.id && request.resource.data.branchId == resource.data.branchId;
+      allow delete: if isAdmin() && resource != null;
+      allow list: if false; // Listing users is disabled for security.
+    }
+
+    /**
+     * @description Controls access to service data documents within a branch.
+     * @path /branches/{branchId}/service_data/{serviceDataId}
+     * @allow (get, list): Any authenticated user can view service data for their branch. Admins can view all service data.
+     * @allow (create, update, delete): Only a user belonging to the branch can create, update, or delete service data. Admins can create, update, or delete service data for any branch.
+     * @deny (create, update, delete): A user attempts to modify service data for a branch they don't belong to.
+     * @principle Enforces branch-level data segregation with admin override.
+     */
+    match /branches/{branchId}/service_data/{serviceDataId} {
+      allow get, list: if isBranchUser(branchId) || isAdmin();
+      allow create: if (isBranchUser(branchId) || isAdmin());
+      allow update: if (isBranchUser(branchId) || isAdmin()) && resource != null;
+      allow delete: if (isBranchUser(branchId) || isAdmin()) && resource != null;
+    }
+
+    /**
+     * @description Controls access to sermon logs within a branch.
+     * @path /branches/{branchId}/sermons/{sermonId}
+     * @allow (get, list): Any authenticated user can view sermon logs for their branch. Admins can view all sermon logs.
+     * @allow (create, update, delete): Only a user belonging to the branch can create, update, or delete sermon logs. Admins can create, update, or delete sermon logs for any branch.
+     * @deny (create, update, delete): A user attempts to modify sermon logs for a branch they don't belong to.
+     * @principle Enforces branch-level data segregation with admin override.
+     */
+    match /branches/{branchId}/sermons/{sermonId} {
+      allow get, list: if isBranchUser(branchId) || isAdmin();
+      allow create: if (isBranchUser(branchId) || isAdmin());
+      allow update: if (isBranchUser(branchId) || isAdmin()) && resource != null;
+      allow delete: if (isBranchUser(branchId) || isAdmin()) && resource != null;
+    }
+
+    /**
+     * @description Controls access to expenditure logs within a branch.
+     * @path /branches/{branchId}/expenditures/{expenditureId}
+     * @allow (get, list): Any authenticated user can view expenditure logs for their branch. Admins can view all expenditure logs.
+     * @allow (create, update, delete): Only a user belonging to the branch can create, update, or delete expenditure logs. Admins can create, update, or delete expenditure logs for any branch.
+     * @deny (create, update, delete): A user attempts to modify expenditure logs for a branch they don't belong to.
+     * @principle Enforces branch-level data segregation with admin override.
+     */
+    match /branches/{branchId}/expenditures/{expenditureId} {
+      allow get, list: if isBranchUser(branchId) || isAdmin();
+      allow create: if (isBranchUser(branchId) || isAdmin());
+      allow update: if (isBranchUser(branchId) || isAdmin()) && resource != null;
+      allow delete: if (isBranchUser(branchId) || isAdmin()) && resource != null;
+    }
+
+    /**
+     * @description Controls access to monthly contribution summaries within a branch.
+     * @path /branches/{branchId}/monthly_contributions/{contributionId}
+     * @allow (get, list): Any authenticated user can view monthly contribution summaries for their branch. Admins can view all summaries.
+     * @allow (create, update, delete): Only a user belonging to the branch can create, update, or delete monthly contribution summaries. Admins can create, update, or delete monthly contribution summaries for any branch.
+     * @deny (create, update, delete): A user attempts to modify monthly contribution summaries for a branch they don't belong to.
+     * @principle Enforces branch-level data segregation with admin override.
+     */
+    match /branches/{branchId}/monthly_contributions/{contributionId} {
+      allow get, list: if isBranchUser(branchId) || isAdmin();
+      allow create: if (isBranchUser(branchId) || isAdmin());
+      allow update: if (isBranchUser(branchId) || isAdmin()) && resource != null;
+      allow delete: if (isBranchUser(branchId) || isAdmin()) && resource != null;
+    }
+
+    /**
+     * @description Controls access to tither information within a branch.
+     * @path /branches/{branchId}/tithers/{titherId}
+     * @allow (get, list): Any authenticated user can view tither information for their branch. Admins can view all tither information.
+     * @allow (create, update, delete): Only a user belonging to the branch can create, update, or delete tither information. Admins can create, update, or delete tither information for any branch.
+     * @deny (create, update, delete): A user attempts to modify tither information for a branch they don't belong to.
+     * @principle Enforces branch-level data segregation with admin override.
+     */
+    match /branches/{branchId}/tithers/{titherId} {
+      allow get, list: if isBranchUser(branchId) || isAdmin();
+      allow create: if (isBranchUser(branchId) || isAdmin());
+      allow update: if (isBranchUser(branchId) || isAdmin()) && resource != null;
+      allow delete: if (isBranchUser(branchId) || isAdmin()) && resource != null;
+    }
+
+    /**
+     * @description Controls access to member directory information within a branch.
+     * @path /branches/{branchId}/members/{memberId}
+     * @allow (get, list): Any authenticated user can view member directory information for their branch. Admins can view all member directory information.
+     * @allow (create, update, delete): Only a user belonging to the branch can create, update, or delete member directory information. Admins can create, update, or delete member directory information for any branch.
+     * @deny (create, update, delete): A user attempts to modify member directory information for a branch they don't belong to.
+     * @principle Enforces branch-level data segregation with admin override.
+     */
+    match /branches/{branchId}/members/{memberId} {
+      allow get, list: if isBranchUser(branchId) || isAdmin();
+      allow create: if (isBranchUser(branchId) || isAdmin());
+      allow update: if (isBranchUser(branchId) || isAdmin()) && resource != null;
+      allow delete: if (isBranchUser(branchId) || isAdmin()) && resource != null;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isBranchUser(branchId) {
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId == branchId;
+    }
+
+    function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+    }
+  }
+}

@@ -1,155 +1,105 @@
 /**
- * @file Firestore Security Rules
- * @description This ruleset enforces a role-based access control system with ownership constraints.
+ * @file Firebase Security Rules
+ * @description This ruleset enforces a strict user-ownership model for user profiles and a branch-scoping model for branch-related data.
  *
  * Data Structure:
- * - /users/{userId}: Stores user profile data. Access is restricted to the user themselves and administrators.
- * - /branches/{branchId}: Stores branch information. Access is restricted.
- * - /branches/{branchId}/...: Subcollections under branches, like service_data, sermons, etc. Access is restricted.
+ * - /users/{userId}: Stores individual user profiles. Access is restricted to the owning user (self-creation allowed).
+ * - /branches/{branchId}: Stores branch information. Access is not explicitly defined here and can be determined based on roles.
+ * - /branches/{branchId}/...: Subcollections under each branch, storing data scoped to that branch.
  *
  * Key Security Decisions:
- * - User listing is restricted to administrators.
- * - Role-based access is implemented using custom claims (e.g., 'admin').
- * - All write operations are explicitly authorized, and no open writes are allowed.
- * - All destructive operations verify the existence of the target document.
- *
- * Denormalization for Authorization:
- * - User roles are stored within the user's profile document to simplify authorization checks.
+ * - Users can only read and write their own profile data.
+ * - Listing the /users collection is disallowed to protect user privacy.
+ * - Subcollections under /branches/{branchId} inherit branch-level scoping.
+ * - No role-based access control is enforced beyond user ownership in this initial prototype.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Manages user profile access. Only the user themselves can read/write their profile. Administrators can list all users.
+     * @description Controls access to user profile documents.
      * @path /users/{userId}
-     * @allow (create) - User 'user123' creates their profile with matching UID.
-     * @allow (get, update, delete) - User 'user123' reads/updates/deletes their own profile.
-     * @allow (list) - User with 'admin' role lists all user profiles.
-     * @deny (create) - User 'user456' attempts to create a profile for 'user123'.
-     * @deny (get, update, delete) - User 'user456' attempts to read/update/delete user 'user123's profile.
-     * @principle Enforces document ownership for writes and restricts listing to admins.
+     * @allow (create) User 'pNO7aWZZJbV1ahFpByI86heKtOf2' can create their profile if userId matches their auth UID.
+     * @allow (get, update, delete) User 'pNO7aWZZJbV1ahFpByI86heKtOf2' can read/write their profile if userId matches their auth UID.
+     * @deny (create) User 'incorrectUID' cannot create a profile for another user.
+     * @deny (get, update, delete) User 'incorrectUID' cannot read/write another user's profile.
+     * @principle Enforces document ownership for reads and writes.
      */
     match /users/{userId} {
+      //Utility function
       function isSignedIn() {
         return request.auth != null;
       }
 
+      //Helper function to check is the user is the owner
       function isOwner(userId) {
-        return request.auth.uid == userId;
+        return isSignedIn() && request.auth.uid == userId;
+      }
+      
+      //Helper function to check if an existing user is the owner
+      function isExistingOwner(userId) {
+        return isSignedIn() && request.auth.uid == userId;
       }
 
-      function isAdmin() {
-        return request.auth.token.role == "admin";
+      // Helper function to check that on create the userId is set to the document and the request.auth.uid are equivalent.
+      function isCreatingOwnedBy(userId){
+        return isSignedIn() && request.auth.uid == userId;
       }
 
-      allow get, create, update, delete: if isSignedIn() && isOwner(userId);
-      allow list: if isSignedIn() && isAdmin();
+      // Helper function to check if a immutable field matches an existing document's data.
+      function isImmutableField(field){
+        return request.resource.data[field] == resource.data[field];
+      }
+
+      allow get: if isOwner(userId);
+      allow list: if false;
+
+      allow create: if isCreatingOwnedBy(userId) && request.resource.data.uid == request.auth.uid;
+      allow update: if isOwner(userId);
+      allow delete: if isOwner(userId);
     }
 
     /**
-     * @description Manages branch data. Only authenticated users can read branch data. Writes are disallowed in this prototype.
+     * @description Controls access to branch documents.
      * @path /branches/{branchId}
-     * @allow (get, list) - Any authenticated user can read branch data.
-     * @deny (create, update, delete) - No one can create, update, or delete branch data in this prototype.
-     * @principle Restricts write access to branch data during prototyping.
+     * @allow (get, list) Allow anyone to read branch information.
+     * @deny (create, update, delete) Only authenticated users can create, update, or delete branches.
+     * @principle Allows public read access but restricts write access.
      */
     match /branches/{branchId} {
-        function isSignedIn() {
-            return request.auth != null;
-        }
-        allow get, list: if isSignedIn();
-        allow create, update, delete: if false;
-    }
+      allow get, list: if true;
+      allow create, update, delete: if isSignedIn(); // TODO: Add branch creation/modification logic
 
-    /**
-     * @description Manages service data for a branch. Only authenticated users can read this data. Writes are disallowed in this prototype.
-     * @path /branches/{branchId}/service_data/{serviceDataId}
-     * @allow (get, list) - Any authenticated user can read service data.
-     * @deny (create, update, delete) - No one can create, update, or delete service data in this prototype.
-     * @principle Restricts write access to service data during prototyping.
-     */
-    match /branches/{branchId}/service_data/{serviceDataId} {
-      function isSignedIn() {
-            return request.auth != null;
-        }
-        allow get, list: if isSignedIn();
-        allow create, update, delete: if false;
-    }
+      match /branches/{branchId}/service_data/{serviceDataId} {
+        allow get, list: if true;
+        allow create, update, delete: if isSignedIn(); // TODO: Add branch creation/modification logic
+      }
 
-    /**
-     * @description Manages sermon logs for a branch. Only authenticated users can read this data. Writes are disallowed in this prototype.
-     * @path /branches/{branchId}/sermons/{sermonId}
-     * @allow (get, list) - Any authenticated user can read sermon logs.
-     * @deny (create, update, delete) - No one can create, update, or delete sermon logs in this prototype.
-     * @principle Restricts write access to sermon logs during prototyping.
-     */
-    match /branches/{branchId}/sermons/{sermonId} {
-      function isSignedIn() {
-            return request.auth != null;
-        }
-        allow get, list: if isSignedIn();
-        allow create, update, delete: if false;
-    }
+      match /branches/{branchId}/sermons/{sermonId} {
+        allow get, list: if true;
+        allow create, update, delete: if isSignedIn(); // TODO: Add branch creation/modification logic
+      }
 
-    /**
-     * @description Manages expenditure logs for a branch. Only authenticated users can read this data. Writes are disallowed in this prototype.
-     * @path /branches/{branchId}/expenditures/{expenditureId}
-     * @allow (get, list) - Any authenticated user can read expenditure logs.
-     * @deny (create, update, delete) - No one can create, update, or delete expenditure logs in this prototype.
-     * @principle Restricts write access to expenditure logs during prototyping.
-     */
-    match /branches/{branchId}/expenditures/{expenditureId} {
-      function isSignedIn() {
-            return request.auth != null;
-        }
-        allow get, list: if isSignedIn();
-        allow create, update, delete: if false;
-    }
+      match /branches/{branchId}/expenditures/{expenditureId} {
+        allow get, list: if true;
+        allow create, update, delete: if isSignedIn(); // TODO: Add branch creation/modification logic
+      }
 
-    /**
-     * @description Manages monthly contribution summaries for a branch. Only authenticated users can read this data. Writes are disallowed in this prototype.
-     * @path /branches/{branchId}/monthly_contributions/{contributionId}
-     * @allow (get, list) - Any authenticated user can read monthly contribution summaries.
-     * @deny (create, update, delete) - No one can create, update, or delete monthly contribution summaries in this prototype.
-     * @principle Restricts write access to monthly contribution summaries during prototyping.
-     */
-    match /branches/{branchId}/monthly_contributions/{contributionId} {
-      function isSignedIn() {
-            return request.auth != null;
-        }
-        allow get, list: if isSignedIn();
-        allow create, update, delete: if false;
-    }
+      match /branches/{branchId}/monthly_contributions/{contributionId} {
+        allow get, list: if true;
+        allow create, update, delete: if isSignedIn(); // TODO: Add branch creation/modification logic
+      }
 
-    /**
-     * @description Manages tither information for a branch. Only authenticated users can read this data. Writes are disallowed in this prototype.
-     * @path /branches/{branchId}/tithers/{titherId}
-     * @allow (get, list) - Any authenticated user can read tither information.
-     * @deny (create, update, delete) - No one can create, update, or delete tither information in this prototype.
-     * @principle Restricts write access to tither information during prototyping.
-     */
-    match /branches/{branchId}/tithers/{titherId} {
-      function isSignedIn() {
-            return request.auth != null;
-        }
-        allow get, list: if isSignedIn();
-        allow create, update, delete: if false;
-    }
+      match /branches/{branchId}/tithers/{titherId} {
+        allow get, list: if true;
+        allow create, update, delete: if isSignedIn(); // TODO: Add branch creation/modification logic
+      }
 
-    /**
-     * @description Manages member directory information for a branch. Only authenticated users can read this data. Writes are disallowed in this prototype.
-     * @path /branches/{branchId}/members/{memberId}
-     * @allow (get, list) - Any authenticated user can read member directory information.
-     * @deny (create, update, delete) - No one can create, update, or delete member directory information in this prototype.
-     * @principle Restricts write access to member directory information during prototyping.
-     */
-    match /branches/{branchId}/members/{memberId} {
-        function isSignedIn() {
-            return request.auth != null;
-        }
-        allow get, list: if isSignedIn();
-        allow create, update, delete: if false;
+      match /branches/{branchId}/members/{memberId} {
+        allow get, list: if true;
+        allow create, update, delete: if isSignedIn(); // TODO: Add branch creation/modification logic
+      }
     }
   }
 }

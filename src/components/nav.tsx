@@ -11,6 +11,7 @@ import {
   DollarSign,
   Shield,
   UserCheck,
+  Users,
 } from 'lucide-react';
 import {
   SidebarMenu,
@@ -36,6 +37,7 @@ const navItems = [
 const adminNavItems = [
     { href: '/admin', label: 'Admin Dashboard', icon: <Shield /> },
     { href: '/admin/approvals', label: 'User Approvals', icon: <UserCheck /> },
+    { href: '/admin/users', label: 'User Management', icon: <Users /> },
 ]
 
 export function Nav() {

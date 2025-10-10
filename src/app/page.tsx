@@ -2,6 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { BrainCircuit, DollarSign, Users } from 'lucide-react';
 import StatCard from '@/components/dashboard/stat-card';
 import ReportChart from '@/components/dashboard/report-chart';
+import AttendanceChart from '@/components/dashboard/attendance-chart';
 import { attendanceData, incomeData } from '@/lib/mock-data';
 import DataAnalysisClient from '@/components/dashboard/data-analysis-client';
 
@@ -45,7 +46,7 @@ export default function DashboardPage() {
             <CardTitle className="font-headline">Attendance Overview</CardTitle>
           </CardHeader>
           <CardContent>
-            <ReportChart data={attendanceData} />
+            <AttendanceChart data={attendanceData} />
           </CardContent>
         </Card>
       </div>

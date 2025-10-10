@@ -1,10 +1,10 @@
 'use client';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from 'date-fns';
-import { Calendar as CalendarIcon, UserPlus, Pencil, X, Eye } from 'lucide-react';
+import { Calendar as CalendarIcon, UserPlus, Pencil, X, Eye, Search } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -66,6 +66,7 @@ export default function MembersPage() {
   } as any)));
   const [editingMemberIndex, setEditingMemberIndex] = useState<number | null>(null);
   const [isDatePickerOpen, setDatePickerOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
 
   const form = useForm<MemberFormValues>({
     resolver: zodResolver(FormSchema),
@@ -73,6 +74,14 @@ export default function MembersPage() {
   });
 
   const isEditing = editingMemberIndex !== null;
+
+  const filteredMembers = useMemo(() => {
+    if (!searchTerm) return savedMembers;
+    return savedMembers.filter(member => 
+      member.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      member.membershipNumber.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+  }, [savedMembers, searchTerm]);
 
   function handleEdit(index: number) {
     const memberToEdit = savedMembers[index];
@@ -211,7 +220,18 @@ export default function MembersPage() {
       {savedMembers.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="font-headline">Members List</CardTitle>
+            <div className="flex justify-between items-center">
+              <CardTitle className="font-headline">Members List</CardTitle>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input 
+                  placeholder="Search members..." 
+                  className="pl-10 w-64"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
+            </div>
           </CardHeader>
           <CardContent>
             <Table>
@@ -225,8 +245,8 @@ export default function MembersPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {savedMembers.map((member, index) => (
-                  <TableRow key={member.id} onDoubleClick={() => handleEdit(index)} className="cursor-pointer">
+                {filteredMembers.map((member, index) => (
+                  <TableRow key={member.id} onDoubleClick={() => handleEdit(savedMembers.findIndex(m => m.id === member.id))} className="cursor-pointer">
                     <TableCell className="font-medium">{member.membershipNumber}</TableCell>
                     <TableCell>{member.fullName}</TableCell>
                     <TableCell>{member.contact.phone}</TableCell>
@@ -235,7 +255,7 @@ export default function MembersPage() {
                        <Button variant="ghost" size="icon" onClick={() => handleViewPhoto(member.passportPhotoUrl)} disabled={!member.passportPhotoUrl}>
                         <Eye className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" onClick={() => handleEdit(index)}>
+                      <Button variant="ghost" size="icon" onClick={() => handleEdit(savedMembers.findIndex(m => m.id === member.id))}>
                         <Pencil className="h-4 w-4" />
                       </Button>
                     </TableCell>

@@ -53,16 +53,13 @@ export default function TithersPage() {
   
   const isEditing = editingTitherIndex !== null;
 
-  if (userRole === 'admin') {
-    return <AccessDenied title="Read-only Access" message="As an admin, you can view branch data but not log new entries. Switch to the 'Branch' role to manage tithers." />;
-  }
-
   const memberOptions = useMemo(() => members.map(member => ({
     label: member.fullName,
     value: member.fullName,
   })), [members]);
 
   function handleEdit(index: number) {
+    if (userRole === 'admin') return;
     const titherToEdit = tithers[index];
     setEditingTitherIndex(index);
     form.reset({
@@ -105,103 +102,106 @@ export default function TithersPage() {
     <div className="flex flex-col gap-8">
       <h1 className="text-3xl font-headline font-bold">Tither Management</h1>
       <div className="grid lg:grid-cols-3 gap-8 items-start">
-        <div className="lg:col-span-1">
-            <Card>
-                <CardHeader>
-                    <CardTitle className="font-headline">{isEditing ? 'Edit Tither' : 'Add New Tither'}</CardTitle>
-                    <CardDescription>{isEditing ? 'Modify the details for this tither.' : 'Add a new tither to the list.'}</CardDescription>
-                </CardHeader>
-                <CardContent>
-                <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                        <FormField
-                            control={form.control}
-                            name="date"
-                            render={({ field }) => (
-                                <FormItem className="flex flex-col">
-                                <FormLabel>Date</FormLabel>
-                                <Popover open={isDatePickerOpen} onOpenChange={setDatePickerOpen}>
-                                    <PopoverTrigger asChild>
-                                    <FormControl>
-                                        <Button
-                                        variant={"outline"}
-                                        className={cn(
-                                            "pl-3 text-left font-normal",
-                                            !field.value && "text-muted-foreground"
-                                        )}
-                                        >
-                                        {field.value ? (
-                                            format(field.value, "PPP")
-                                        ) : (
-                                            <span>Pick a date</span>
-                                        )}
-                                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                                        </Button>
-                                    </FormControl>
-                                    </PopoverTrigger>
-                                    <PopoverContent className="w-auto p-0" align="start">
-                                    <Calendar
-                                        mode="single"
-                                        captionLayout="dropdown-buttons"
-                                        fromYear={new Date().getFullYear() - 10}
-                                        toYear={new Date().getFullYear()}
-                                        selected={field.value}
-                                        onSelect={(date) => {
-                                            field.onChange(date)
-                                            setDatePickerOpen(false)
-                                        }}
-                                        disabled={(date) =>
-                                        date > new Date() || date < new Date("1900-01-01")
-                                        }
-                                        initialFocus
-                                    />
-                                    </PopoverContent>
-                                </Popover>
-                                <FormMessage />
-                                </FormItem>
-                            )}
-                            />
-                        <FormField
-                            control={form.control}
-                            name="name"
-                            render={({ field }) => (
-                                <FormItem className="flex flex-col">
-                                    <FormLabel>Tither Name</FormLabel>
-                                    <Combobox
-                                        options={memberOptions}
-                                        value={field.value}
-                                        onChange={field.onChange}
-                                        placeholder="Select or enter a name..."
-                                        searchPlaceholder="Search member..."
-                                        emptyPlaceholder="No member found. You can enter a new name."
-                                    />
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                        <FormField control={form.control} name="amount" render={({ field }) => (
-                            <FormItem><FormLabel>Amount</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
-                        )} />
-                        <div className="flex justify-end gap-2">
-                            {isEditing && (
-                                <Button type="button" variant="outline" onClick={handleCancelEdit}>
-                                    <X className="mr-2 h-4 w-4" />
-                                    Cancel
-                                </Button>
-                            )}
-                            <Button type="submit" className="w-full">
-                                {isEditing ? 'Update Tither' : <><UserPlus className="mr-2 h-4 w-4" /> Add Tither</>}
-                            </Button>
-                        </div>
-                    </form>
-                </Form>
-                </CardContent>
-            </Card>
-        </div>
-        <div className="lg:col-span-2">
+        {userRole === 'branch' ? (
+          <div className="lg:col-span-1">
+              <Card>
+                  <CardHeader>
+                      <CardTitle className="font-headline">{isEditing ? 'Edit Tither' : 'Add New Tither'}</CardTitle>
+                      <CardDescription>{isEditing ? 'Modify the details for this tither.' : 'Add a new tither to the list.'}</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                  <Form {...form}>
+                      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                          <FormField
+                              control={form.control}
+                              name="date"
+                              render={({ field }) => (
+                                  <FormItem className="flex flex-col">
+                                  <FormLabel>Date</FormLabel>
+                                  <Popover open={isDatePickerOpen} onOpenChange={setDatePickerOpen}>
+                                      <PopoverTrigger asChild>
+                                      <FormControl>
+                                          <Button
+                                          variant={"outline"}
+                                          className={cn(
+                                              "pl-3 text-left font-normal",
+                                              !field.value && "text-muted-foreground"
+                                          )}
+                                          >
+                                          {field.value ? (
+                                              format(field.value, "PPP")
+                                          ) : (
+                                              <span>Pick a date</span>
+                                          )}
+                                          <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                          </Button>
+                                      </FormControl>
+                                      </PopoverTrigger>
+                                      <PopoverContent className="w-auto p-0" align="start">
+                                      <Calendar
+                                          mode="single"
+                                          captionLayout="dropdown-buttons"
+                                          fromYear={new Date().getFullYear() - 10}
+                                          toYear={new Date().getFullYear()}
+                                          selected={field.value}
+                                          onSelect={(date) => {
+                                              field.onChange(date)
+                                              setDatePickerOpen(false)
+                                          }}
+                                          disabled={(date) =>
+                                          date > new Date() || date < new Date("1900-01-01")
+                                          }
+                                          initialFocus
+                                      />
+                                      </PopoverContent>
+                                  </Popover>
+                                  <FormMessage />
+                                  </FormItem>
+                              )}
+                              />
+                          <FormField
+                              control={form.control}
+                              name="name"
+                              render={({ field }) => (
+                                  <FormItem className="flex flex-col">
+                                      <FormLabel>Tither Name</FormLabel>
+                                      <Combobox
+                                          options={memberOptions}
+                                          value={field.value}
+                                          onChange={field.onChange}
+                                          placeholder="Select or enter a name..."
+                                          searchPlaceholder="Search member..."
+                                          emptyPlaceholder="No member found. You can enter a new name."
+                                      />
+                                      <FormMessage />
+                                  </FormItem>
+                              )}
+                          />
+                          <FormField control={form.control} name="amount" render={({ field }) => (
+                              <FormItem><FormLabel>Amount</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
+                          )} />
+                          <div className="flex justify-end gap-2">
+                              {isEditing && (
+                                  <Button type="button" variant="outline" onClick={handleCancelEdit}>
+                                      <X className="mr-2 h-4 w-4" />
+                                      Cancel
+                                  </Button>
+                              )}
+                              <Button type="submit" className="w-full">
+                                  {isEditing ? 'Update Tither' : <><UserPlus className="mr-2 h-4 w-4" /> Add Tither</>}
+                              </Button>
+                          </div>
+                      </form>
+                  </Form>
+                  </CardContent>
+              </Card>
+          </div>
+        ) : <div className="lg:col-span-1" />}
+        <div className={cn("lg:col-span-2", userRole === 'admin' && 'lg:col-span-3')}>
             <Card>
                 <CardHeader>
                     <CardTitle className="font-headline">Tithers List</CardTitle>
+                    {userRole === 'admin' && <CardDescription>Consolidated view of all branch tithers. Data entry is disabled.</CardDescription>}
                 </CardHeader>
                 <CardContent>
                     <Table>
@@ -211,20 +211,22 @@ export default function TithersPage() {
                                 <TableHead>Name</TableHead>
 
                                 <TableHead className="text-right">Amount</TableHead>
-                                <TableHead className='text-right'>Actions</TableHead>
+                                {userRole === 'branch' && <TableHead className='text-right'>Actions</TableHead>}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {tithers.map((tither, index) => (
-                                <TableRow key={tither.id} onDoubleClick={() => handleEdit(index)} className="cursor-pointer">
+                                <TableRow key={tither.id} onDoubleClick={() => handleEdit(index)} className={userRole === 'branch' ? "cursor-pointer" : ""}>
                                     <TableCell>{format(new Date(tither.date), "PPP")}</TableCell>
                                     <TableCell className="font-medium">{tither.name}</TableCell>
                                     <TableCell className="text-right">GH₵{tither.amount.toFixed(2)}</TableCell>
-                                    <TableCell className="text-right">
-                                        <Button variant="ghost" size="icon" onClick={() => handleEdit(index)}>
-                                            <Pencil className="h-4 w-4" />
-                                        </Button>
-                                    </TableCell>
+                                    {userRole === 'branch' && (
+                                      <TableCell className="text-right">
+                                          <Button variant="ghost" size="icon" onClick={() => handleEdit(index)}>
+                                              <Pencil className="h-4 w-4" />
+                                          </Button>
+                                      </TableCell>
+                                    )}
                                 </TableRow>
                             ))}
                         </TableBody>

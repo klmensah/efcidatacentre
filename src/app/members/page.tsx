@@ -69,10 +69,6 @@ export default function MembersPage() {
 
   const isEditing = editingMemberIndex !== null;
 
-  if (userRole === 'admin') {
-    return <AccessDenied title="Read-only Access" message="As an admin, you can view branch data but not log new entries. Switch to the 'Branch' role to manage members." />;
-  }
-
   const filteredMembers = useMemo(() => {
     if (!searchTerm) return members;
     return members.filter(member => 
@@ -82,6 +78,7 @@ export default function MembersPage() {
   }, [members, searchTerm]);
 
   function handleEdit(index: number) {
+    if (userRole === 'admin') return;
     const memberToEdit = members[index];
     setEditingMemberIndex(index);
     form.reset({
@@ -146,82 +143,88 @@ export default function MembersPage() {
   return (
     <div className="flex flex-col gap-8">
       <h1 className="text-3xl font-headline font-bold">Member Directory</h1>
-      <Card>
-        <CardHeader>
-          <CardTitle className="font-headline">{isEditing ? 'Edit Member' : 'Add New Member'}</CardTitle>
-          <CardDescription>
-            {isEditing ? 'Modify the details for this member.' : 'Enter the details for a new church member.'}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {/* Personal Information */}
-                <div className="space-y-4">
-                  <FormField control={form.control} name="membershipNumber" render={({ field }) => (
-                      <FormItem><FormLabel>Membership No.</FormLabel><FormControl><Input placeholder="e.g., EFCI-001" {...field} /></FormControl><FormMessage /></FormItem>
-                  )} />
-                  <FormField control={form.control} name="fullName" render={({ field }) => (
-                      <FormItem><FormLabel>Full Name</FormLabel><FormControl><Input placeholder="e.g., John Doe" {...field} /></FormControl><FormMessage /></FormItem>
-                  )} />
-                   <FormField control={form.control} name="dateOfBirth" render={({ field }) => (
-                      <FormItem className="flex flex-col"><FormLabel>Date of Birth</FormLabel><Popover open={isDatePickerOpen} onOpenChange={setDatePickerOpen}><PopoverTrigger asChild><FormControl><Button variant={'outline'} className={cn('pl-3 text-left font-normal',!field.value && 'text-muted-foreground')}>
-                        {field.value ? (format(field.value, 'PPP')) : (<span>Pick a date</span>)}
-                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                        </Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={(date) => {field.onChange(date); setDatePickerOpen(false);}} disabled={(date) => date > new Date() || date < new Date('1900-01-01')} captionLayout="dropdown-buttons" fromYear={new Date().getFullYear() - 80} toYear={new Date().getFullYear()} initialFocus /></PopoverContent></Popover><FormMessage /></FormItem>
+      
+      {userRole === 'branch' ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-headline">{isEditing ? 'Edit Member' : 'Add New Member'}</CardTitle>
+            <CardDescription>
+              {isEditing ? 'Modify the details for this member.' : 'Enter the details for a new church member.'}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {/* Personal Information */}
+                  <div className="space-y-4">
+                    <FormField control={form.control} name="membershipNumber" render={({ field }) => (
+                        <FormItem><FormLabel>Membership No.</FormLabel><FormControl><Input placeholder="e.g., EFCI-001" {...field} /></FormControl><FormMessage /></FormItem>
                     )} />
+                    <FormField control={form.control} name="fullName" render={({ field }) => (
+                        <FormItem><FormLabel>Full Name</FormLabel><FormControl><Input placeholder="e.g., John Doe" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                     <FormField control={form.control} name="dateOfBirth" render={({ field }) => (
+                        <FormItem className="flex flex-col"><FormLabel>Date of Birth</FormLabel><Popover open={isDatePickerOpen} onOpenChange={setDatePickerOpen}><PopoverTrigger asChild><FormControl><Button variant={'outline'} className={cn('pl-3 text-left font-normal',!field.value && 'text-muted-foreground')}>
+                          {field.value ? (format(field.value, 'PPP')) : (<span>Pick a date</span>)}
+                          <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                          </Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={(date) => {field.onChange(date); setDatePickerOpen(false);}} disabled={(date) => date > new Date() || date < new Date('1900-01-01')} captionLayout="dropdown-buttons" fromYear={new Date().getFullYear() - 80} toYear={new Date().getFullYear()} initialFocus /></PopoverContent></Popover><FormMessage /></FormItem>
+                      )} />
+                  </div>
+                  {/* Contact Information */}
+                  <div className="space-y-4">
+                    <FormField control={form.control} name="address" render={({ field }) => (
+                        <FormItem><FormLabel>Address</FormLabel><FormControl><Input placeholder="e.g., 123 Main St, Accra" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                    <FormField control={form.control} name="contactPhone" render={({ field }) => (
+                        <FormItem><FormLabel>Contact Phone</FormLabel><FormControl><Input placeholder="e.g., 024-123-4567" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                    <FormField control={form.control} name="contactEmail" render={({ field }) => (
+                        <FormItem><FormLabel>Email (Optional)</FormLabel><FormControl><Input placeholder="e.g., john.doe@email.com" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                  </div>
+                  {/* Church & Kin Information */}
+                  <div className="space-y-4">
+                      <FormField control={form.control} name="department" render={({ field }) => (
+                          <FormItem><FormLabel>Department (Optional)</FormLabel><FormControl><Input placeholder="e.g., Ushering" {...field} /></FormControl><FormMessage /></FormItem>
+                      )} />
+                      <FormField control={form.control} name="nextOfKinName" render={({ field }) => (
+                          <FormItem><FormLabel>Next of Kin</FormLabel><FormControl><Input placeholder="e.g., Jane Doe" {...field} /></FormControl><FormMessage /></FormItem>
+                      )} />
+                      <FormField control={form.control} name="nextOfKinPhone" render={({ field }) => (
+                          <FormItem><FormLabel>Next of Kin Phone</FormLabel><FormControl><Input placeholder="e.g., 024-765-4321" {...field} /></FormControl><FormMessage /></FormItem>
+                      )} />
+                  </div>
+                  <div className="md:col-span-2 lg:col-span-3">
+                    <FormField control={form.control} name="passportPhotoUrl" render={({ field }) => (
+                          <FormItem><FormLabel>Passport Photo Link</FormLabel><FormControl><Input placeholder="https://example.com/photo.jpg" {...field} /></FormControl><FormMessage /></FormItem>
+                      )} />
+                  </div>
                 </div>
-                {/* Contact Information */}
-                <div className="space-y-4">
-                  <FormField control={form.control} name="address" render={({ field }) => (
-                      <FormItem><FormLabel>Address</FormLabel><FormControl><Input placeholder="e.g., 123 Main St, Accra" {...field} /></FormControl><FormMessage /></FormItem>
-                  )} />
-                  <FormField control={form.control} name="contactPhone" render={({ field }) => (
-                      <FormItem><FormLabel>Contact Phone</FormLabel><FormControl><Input placeholder="e.g., 024-123-4567" {...field} /></FormControl><FormMessage /></FormItem>
-                  )} />
-                  <FormField control={form.control} name="contactEmail" render={({ field }) => (
-                      <FormItem><FormLabel>Email (Optional)</FormLabel><FormControl><Input placeholder="e.g., john.doe@email.com" {...field} /></FormControl><FormMessage /></FormItem>
-                  )} />
-                </div>
-                {/* Church & Kin Information */}
-                <div className="space-y-4">
-                    <FormField control={form.control} name="department" render={({ field }) => (
-                        <FormItem><FormLabel>Department (Optional)</FormLabel><FormControl><Input placeholder="e.g., Ushering" {...field} /></FormControl><FormMessage /></FormItem>
-                    )} />
-                    <FormField control={form.control} name="nextOfKinName" render={({ field }) => (
-                        <FormItem><FormLabel>Next of Kin</FormLabel><FormControl><Input placeholder="e.g., Jane Doe" {...field} /></FormControl><FormMessage /></FormItem>
-                    )} />
-                    <FormField control={form.control} name="nextOfKinPhone" render={({ field }) => (
-                        <FormItem><FormLabel>Next of Kin Phone</FormLabel><FormControl><Input placeholder="e.g., 024-765-4321" {...field} /></FormControl><FormMessage /></FormItem>
-                    )} />
-                </div>
-                <div className="md:col-span-2 lg:col-span-3">
-                  <FormField control={form.control} name="passportPhotoUrl" render={({ field }) => (
-                        <FormItem><FormLabel>Passport Photo Link</FormLabel><FormControl><Input placeholder="https://example.com/photo.jpg" {...field} /></FormControl><FormMessage /></FormItem>
-                    )} />
-                </div>
-              </div>
-              <div className="flex justify-end gap-2">
-                {isEditing && (
-                  <Button type="button" variant="outline" onClick={handleCancelEdit}>
-                    <X className="mr-2 h-4 w-4" /> Cancel
+                <div className="flex justify-end gap-2">
+                  {isEditing && (
+                    <Button type="button" variant="outline" onClick={handleCancelEdit}>
+                      <X className="mr-2 h-4 w-4" /> Cancel
+                    </Button>
+                  )}
+                  <Button type="submit">
+                    {isEditing ? 'Update Member' : <><UserPlus className="mr-2 h-4 w-4" /> Add Member</>}
                   </Button>
-                )}
-                <Button type="submit">
-                  {isEditing ? 'Update Member' : <><UserPlus className="mr-2 h-4 w-4" /> Add Member</>}
-                </Button>
-              </div>
-            </form>
-          </Form>
-        </CardContent>
-      </Card>
+                </div>
+              </form>
+            </Form>
+          </CardContent>
+        </Card>
+      ) : null}
 
       {members.length > 0 && (
         <Card>
           <CardHeader>
             <div className="flex justify-between items-center">
-              <CardTitle className="font-headline">Members List</CardTitle>
+              <div>
+                <CardTitle className="font-headline">Members List</CardTitle>
+                {userRole === 'admin' && <CardDescription>Consolidated view of all branch members. Data entry is disabled.</CardDescription>}
+              </div>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input 
@@ -245,8 +248,8 @@ export default function MembersPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredMembers.map((member, index) => (
-                  <TableRow key={member.id} onDoubleClick={() => handleEdit(members.findIndex(m => m.id === member.id))} className="cursor-pointer">
+                {filteredMembers.map((member) => (
+                  <TableRow key={member.id} onDoubleClick={() => handleEdit(members.findIndex(m => m.id === member.id))} className={userRole === 'branch' ? "cursor-pointer" : ""}>
                     <TableCell className="font-medium">{member.membershipNumber}</TableCell>
                     <TableCell>{member.fullName}</TableCell>
                     <TableCell>{member.contact.phone}</TableCell>
@@ -255,9 +258,11 @@ export default function MembersPage() {
                        <Button variant="ghost" size="icon" onClick={() => handleViewPhoto(member.passportPhotoUrl)} disabled={!member.passportPhotoUrl}>
                         <Eye className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" onClick={() => handleEdit(members.findIndex(m => m.id === member.id))}>
-                        <Pencil className="h-4 w-4" />
-                      </Button>
+                      {userRole === 'branch' && 
+                        <Button variant="ghost" size="icon" onClick={() => handleEdit(members.findIndex(m => m.id === member.id))}>
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                      }
                     </TableCell>
                   </TableRow>
                 ))}

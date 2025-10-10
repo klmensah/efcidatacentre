@@ -98,11 +98,8 @@ export default function ServicesPage() {
     form.setValue('attendance.total', total);
   }, [male, female, children, form]);
 
-  if (userRole === 'admin') {
-    return <AccessDenied title="Read-only Access" message="As an admin, you can view branch data but not log new entries. Switch to the 'Branch' role to manage services." />;
-  }
-
   function handleEdit(index: number) {
+    if (userRole === 'admin') return;
     const recordToEdit = serviceRecords[index];
     setEditingRecordIndex(index);
     form.reset(recordToEdit);
@@ -134,111 +131,115 @@ export default function ServicesPage() {
   return (
     <div className="flex flex-col gap-8">
         <h1 className="text-3xl font-headline font-bold">Service Data Logging</h1>
-        <Card className="flex-1">
-            <CardHeader>
-                <CardTitle className="font-headline">{isEditing ? 'Edit Service Log' : 'Log New Service'}</CardTitle>
-                <CardDescription>{isEditing ? 'Modify the details of the service log.' : 'Enter details for a church service.'}</CardDescription>
-            </CardHeader>
-            <CardContent>
-            <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                    <div className="grid lg:grid-cols-3 gap-6">
-                        {/* Column 1: Service Details */}
-                        <div className="space-y-6">
-                            <Card>
-                                <CardHeader><CardTitle className='font-headline text-lg'>Service Details</CardTitle></CardHeader>
-                                <CardContent className='space-y-4'>
-                                    <FormField control={form.control} name="serviceDate" render={({ field }) => (
-                                        <FormItem className="flex flex-col"><FormLabel>Service Date</FormLabel><Popover open={isDatePickerOpen} onOpenChange={setDatePickerOpen}><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
-                                            {field.value ? (format(field.value, "PPP")) : (<span>Pick a date</span>)}
-                                            <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                                            </Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={(date) => { field.onChange(date); setDatePickerOpen(false); }} disabled={(date) => date > new Date() || date < new Date("1900-01-01")} captionLayout="dropdown-buttons" fromYear={new Date().getFullYear() - 10} toYear={new Date().getFullYear()} initialFocus /></PopoverContent></Popover><FormMessage /></FormItem>
-                                    )} />
-                                    <FormField control={form.control} name="serviceType" render={({ field }) => (
-                                        <FormItem><FormLabel>Service Type</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select a service type" /></SelectTrigger></FormControl><SelectContent>
-                                            <SelectItem value="sunday_service">Sunday Service</SelectItem>
-                                            <SelectItem value="teaching_service">Teaching Service</SelectItem>
-                                            <SelectItem value="prayer_service">Prayer Service</SelectItem>
-                                            <SelectItem value="all_night_miracle_service">All-night/Miracle Service</SelectItem>
-                                            <SelectItem value="convention">Convention</SelectItem>
-                                        </SelectContent></Select><FormMessage /></FormItem>
-                                    )} />
-                                    <FormField control={form.control} name="branch" render={({ field }) => (
-                                        <FormItem><FormLabel>Branch</FormLabel><FormControl><Input placeholder="e.g., Headquarters" {...field} /></FormControl><FormMessage /></FormItem>
-                                    )} />
-                                    <FormField control={form.control} name="preacher" render={({ field }) => (
-                                        <FormItem><FormLabel>Preacher</FormLabel><FormControl><Input placeholder="e.g., Rev. John Doe" {...field} /></FormControl><FormMessage /></FormItem>
-                                    )} />
-                                </CardContent>
-                            </Card>
-                        </div>
-                        {/* Column 2: Attendance */}
-                        <div className="space-y-6">
-                           <Card>
-                                <CardHeader><CardTitle className='font-headline text-lg'>Attendance</CardTitle></CardHeader>
-                                <CardContent className='space-y-4'>
-                                    <div className='grid grid-cols-2 gap-4'>
-                                        <FormField control={form.control} name="attendance.male" render={({ field }) => (
-                                            <FormItem><FormLabel>Male</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-                                        )} />
-                                        <FormField control={form.control} name="attendance.female" render={({ field }) => (
-                                            <FormItem><FormLabel>Female</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-                                        )} />
-                                        <FormField control={form.control} name="attendance.children" render={({ field }) => (
-                                            <FormItem><FormLabel>Children</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-                                        )} />
-                                        <FormField control={form.control} name="attendance.total" render={({ field }) => (
-                                            <FormItem><FormLabel>Total Attendance</FormLabel><FormControl><Input type="number" {...field} readOnly className="font-bold" /></FormControl><FormMessage /></FormItem>
-                                        )} />
-                                        <FormField control={form.control} name="attendance.firstTimers" render={({ field }) => (
-                                            <FormItem className="col-span-2"><FormLabel>First Timers</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-                                        )} />
-                                        <FormField control={form.control} name="attendance.salvationDecisions" render={({ field }) => (
-                                            <FormItem className="col-span-2"><FormLabel>Salvation Decisions & Rededications</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-                                        )} />
-                                    </div>
-                                </CardContent>
-                           </Card>
-                        </div>
-                        {/* Column 3: Sermon & Remarks */}
-                        <div className="space-y-6">
-                           <Card>
-                                <CardHeader><CardTitle className='font-headline text-lg'>Sermon</CardTitle></CardHeader>
-                                <CardContent className='space-y-4'>
-                                     <FormField control={form.control} name="sermon.title" render={({ field }) => (
-                                        <FormItem><FormLabel>Title</FormLabel><FormControl><Input placeholder="Title of the sermon" {...field} /></FormControl><FormMessage /></FormItem>
-                                    )} />
-                                    <FormField control={form.control} name="sermon.anchorScripture" render={({ field }) => (
-                                        <FormItem><FormLabel>Anchor Scripture</FormLabel><FormControl><Input placeholder="e.g., John 3:16" {...field} /></FormControl><FormMessage /></FormItem>
-                                    )} />
-                                    <FormField control={form.control} name="sermon.summary" render={({ field }) => (
-                                        <FormItem><FormLabel>Brief Summary</FormLabel><FormControl><Textarea placeholder="Provide a brief summary of the sermon..." {...field} /></FormControl><FormMessage /></FormItem>
-                                    )} />
-                                </CardContent>
-                           </Card>
-                            <FormField control={form.control} name="remarks" render={({ field }) => (
-                                <FormItem><FormLabel>Remarks / Challenges</FormLabel><FormControl><Textarea placeholder="Any challenges or remarks..." {...field} /></FormControl><FormMessage /></FormItem>
-                            )} />
-                        </div>
-                    </div>
-                    <div className="flex justify-end gap-2">
-                        {isEditing && (
-                            <Button type="button" variant="outline" onClick={handleCancelEdit}>
-                                <X className="mr-2 h-4 w-4" />
-                                Cancel Edit
-                            </Button>
-                        )}
-                        <Button type="submit">{isEditing ? 'Update Log' : 'Save Service Log'}</Button>
-                    </div>
-                </form>
-            </Form>
-            </CardContent>
-        </Card>
+        
+        {userRole === 'branch' ? (
+          <Card className="flex-1">
+              <CardHeader>
+                  <CardTitle className="font-headline">{isEditing ? 'Edit Service Log' : 'Log New Service'}</CardTitle>
+                  <CardDescription>{isEditing ? 'Modify the details of the service log.' : 'Enter details for a church service.'}</CardDescription>
+              </CardHeader>
+              <CardContent>
+              <Form {...form}>
+                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                      <div className="grid lg:grid-cols-3 gap-6">
+                          {/* Column 1: Service Details */}
+                          <div className="space-y-6">
+                              <Card>
+                                  <CardHeader><CardTitle className='font-headline text-lg'>Service Details</CardTitle></CardHeader>
+                                  <CardContent className='space-y-4'>
+                                      <FormField control={form.control} name="serviceDate" render={({ field }) => (
+                                          <FormItem className="flex flex-col"><FormLabel>Service Date</FormLabel><Popover open={isDatePickerOpen} onOpenChange={setDatePickerOpen}><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
+                                              {field.value ? (format(field.value, "PPP")) : (<span>Pick a date</span>)}
+                                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                              </Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={(date) => { field.onChange(date); setDatePickerOpen(false); }} disabled={(date) => date > new Date() || date < new Date("1900-01-01")} captionLayout="dropdown-buttons" fromYear={new Date().getFullYear() - 10} toYear={new Date().getFullYear()} initialFocus /></PopoverContent></Popover><FormMessage /></FormItem>
+                                      )} />
+                                      <FormField control={form.control} name="serviceType" render={({ field }) => (
+                                          <FormItem><FormLabel>Service Type</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select a service type" /></SelectTrigger></FormControl><SelectContent>
+                                              <SelectItem value="sunday_service">Sunday Service</SelectItem>
+                                              <SelectItem value="teaching_service">Teaching Service</SelectItem>
+                                              <SelectItem value="prayer_service">Prayer Service</SelectItem>
+                                              <SelectItem value="all_night_miracle_service">All-night/Miracle Service</SelectItem>
+                                              <SelectItem value="convention">Convention</SelectItem>
+                                          </SelectContent></Select><FormMessage /></FormItem>
+                                      )} />
+                                      <FormField control={form.control} name="branch" render={({ field }) => (
+                                          <FormItem><FormLabel>Branch</FormLabel><FormControl><Input placeholder="e.g., Headquarters" {...field} /></FormControl><FormMessage /></FormItem>
+                                      )} />
+                                      <FormField control={form.control} name="preacher" render={({ field }) => (
+                                          <FormItem><FormLabel>Preacher</FormLabel><FormControl><Input placeholder="e.g., Rev. John Doe" {...field} /></FormControl><FormMessage /></FormItem>
+                                      )} />
+                                  </CardContent>
+                              </Card>
+                          </div>
+                          {/* Column 2: Attendance */}
+                          <div className="space-y-6">
+                             <Card>
+                                  <CardHeader><CardTitle className='font-headline text-lg'>Attendance</CardTitle></CardHeader>
+                                  <CardContent className='space-y-4'>
+                                      <div className='grid grid-cols-2 gap-4'>
+                                          <FormField control={form.control} name="attendance.male" render={({ field }) => (
+                                              <FormItem><FormLabel>Male</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                                          )} />
+                                          <FormField control={form.control} name="attendance.female" render={({ field }) => (
+                                              <FormItem><FormLabel>Female</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                                          )} />
+                                          <FormField control={form.control} name="attendance.children" render={({ field }) => (
+                                              <FormItem><FormLabel>Children</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                                          )} />
+                                          <FormField control={form.control} name="attendance.total" render={({ field }) => (
+                                              <FormItem><FormLabel>Total Attendance</FormLabel><FormControl><Input type="number" {...field} readOnly className="font-bold" /></FormControl><FormMessage /></FormItem>
+                                          )} />
+                                          <FormField control={form.control} name="attendance.firstTimers" render={({ field }) => (
+                                              <FormItem className="col-span-2"><FormLabel>First Timers</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                                          )} />
+                                          <FormField control={form.control} name="attendance.salvationDecisions" render={({ field }) => (
+                                              <FormItem className="col-span-2"><FormLabel>Salvation Decisions & Rededications</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                                          )} />
+                                      </div>
+                                  </CardContent>
+                             </Card>
+                          </div>
+                          {/* Column 3: Sermon & Remarks */}
+                          <div className="space-y-6">
+                             <Card>
+                                  <CardHeader><CardTitle className='font-headline text-lg'>Sermon</CardTitle></CardHeader>
+                                  <CardContent className='space-y-4'>
+                                       <FormField control={form.control} name="sermon.title" render={({ field }) => (
+                                          <FormItem><FormLabel>Title</FormLabel><FormControl><Input placeholder="Title of the sermon" {...field} /></FormControl><FormMessage /></FormItem>
+                                      )} />
+                                      <FormField control={form.control} name="sermon.anchorScripture" render={({ field }) => (
+                                          <FormItem><FormLabel>Anchor Scripture</FormLabel><FormControl><Input placeholder="e.g., John 3:16" {...field} /></FormControl><FormMessage /></FormItem>
+                                      )} />
+                                      <FormField control={form.control} name="sermon.summary" render={({ field }) => (
+                                          <FormItem><FormLabel>Brief Summary</FormLabel><FormControl><Textarea placeholder="Provide a brief summary of the sermon..." {...field} /></FormControl><FormMessage /></FormItem>
+                                      )} />
+                                  </CardContent>
+                             </Card>
+                              <FormField control={form.control} name="remarks" render={({ field }) => (
+                                  <FormItem><FormLabel>Remarks / Challenges</FormLabel><FormControl><Textarea placeholder="Any challenges or remarks..." {...field} /></FormControl><FormMessage /></FormItem>
+                              )} />
+                          </div>
+                      </div>
+                      <div className="flex justify-end gap-2">
+                          {isEditing && (
+                              <Button type="button" variant="outline" onClick={handleCancelEdit}>
+                                  <X className="mr-2 h-4 w-4" />
+                                  Cancel Edit
+                              </Button>
+                          )}
+                          <Button type="submit">{isEditing ? 'Update Log' : 'Save Service Log'}</Button>
+                      </div>
+                  </form>
+              </Form>
+              </CardContent>
+          </Card>
+        ) : null}
 
         {serviceRecords.length > 0 && (
             <Card>
                 <CardHeader>
                     <CardTitle className="font-headline">Saved Service Logs</CardTitle>
+                    {userRole === 'admin' && <CardDescription>Consolidated view of all branch service logs. Data entry is disabled.</CardDescription>}
                 </CardHeader>
                 <CardContent>
                     <Table>
@@ -248,21 +249,23 @@ export default function ServicesPage() {
                                 <TableHead>Service Type</TableHead>
                                 <TableHead>Preacher</TableHead>
                                 <TableHead className="text-right">Total Attendance</TableHead>
-                                <TableHead className='text-right'>Actions</TableHead>
+                                {userRole === 'branch' && <TableHead className='text-right'>Actions</TableHead>}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {serviceRecords.map((record, index) => (
-                                <TableRow key={index} onDoubleClick={() => handleEdit(index)} className="cursor-pointer">
+                                <TableRow key={index} onDoubleClick={() => handleEdit(index)} className={userRole === 'branch' ? "cursor-pointer" : ""}>
                                     <TableCell>{format(record.serviceDate, "PPP")}</TableCell>
                                     <TableCell className="capitalize">{record.serviceType.replace(/_/g, " ")}</TableCell>
                                     <TableCell className="font-medium">{record.preacher}</TableCell>
                                     <TableCell className="text-right">{record.attendance.total}</TableCell>
-                                    <TableCell className="text-right">
-                                        <Button variant="ghost" size="icon" onClick={() => handleEdit(index)}>
-                                            <Pencil className="h-4 w-4" />
-                                        </Button>
-                                    </TableCell>
+                                    {userRole === 'branch' && (
+                                      <TableCell className="text-right">
+                                          <Button variant="ghost" size="icon" onClick={() => handleEdit(index)}>
+                                              <Pencil className="h-4 w-4" />
+                                          </Button>
+                                      </TableCell>
+                                    )}
                                 </TableRow>
                             ))}
                         </TableBody>

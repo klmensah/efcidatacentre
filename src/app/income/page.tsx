@@ -79,10 +79,6 @@ export default function IncomePage() {
   const serviceDate = form.watch("serviceDate");
   const isEditing = editingRecordIndex !== null;
 
-  if (userRole === 'admin') {
-    return <AccessDenied title="Read-only Access" message="As an admin, you can view branch data but not log new entries. Switch to the 'Branch' role to manage income." />;
-  }
-
   function handleLoadTithers() {
     if (!serviceDate) {
       toast({
@@ -120,6 +116,7 @@ export default function IncomePage() {
   }
 
   function handleEdit(index: number) {
+    if (userRole === 'admin') return;
     const recordToEdit = incomeRecords[index];
     setEditingRecordIndex(index);
     form.reset(recordToEdit);
@@ -161,256 +158,260 @@ export default function IncomePage() {
   return (
     <div className="flex flex-col gap-8">
       <h1 className="text-3xl font-headline font-bold">Income Tracking</h1>
-      <Card className="flex-1">
-        <CardHeader>
-            <CardTitle className="font-headline">{isEditing ? 'Edit Income Record' : 'Log New Income'}</CardTitle>
-            <CardDescription>{isEditing ? 'Modify the details of the existing income record.' : 'Enter the details of the income received from a service or event.'}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                <div className="grid md:grid-cols-2 gap-6">
-                    <div className="space-y-6">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className='font-headline text-lg'>Service Details</CardTitle>
-                            </CardHeader>
-                            <CardContent className='space-y-4'>
-                                <FormField
-                                    control={form.control}
-                                    name="serviceDate"
-                                    render={({ field }) => (
-                                        <FormItem className="flex flex-col">
-                                        <FormLabel>Service Date</FormLabel>
-                                        <Popover open={isServiceDatePickerOpen} onOpenChange={setServiceDatePickerOpen}>
-                                            <PopoverTrigger asChild>
-                                            <FormControl>
-                                                <Button
-                                                variant={"outline"}
-                                                className={cn(
-                                                    "pl-3 text-left font-normal",
-                                                    !field.value && "text-muted-foreground"
-                                                )}
-                                                >
-                                                {field.value ? (
-                                                    format(field.value, "PPP")
-                                                ) : (
-                                                    <span>Pick a date</span>
-                                                )}
-                                                <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                                                </Button>
-                                            </FormControl>
-                                            </PopoverTrigger>
-                                            <PopoverContent className="w-auto p-0" align="start">
-                                            <Calendar
-                                                mode="single"
-                                                captionLayout="dropdown-buttons"
-                                                fromYear={new Date().getFullYear() - 10}
-                                                toYear={new Date().getFullYear()}
-                                                selected={field.value}
-                                                onSelect={(date) => {
-                                                    field.onChange(date)
-                                                    setServiceDatePickerOpen(false)
-                                                }}
-                                                disabled={(date) =>
-                                                date > new Date() || date < new Date("1900-01-01")
-                                                }
-                                                initialFocus
-                                            />
-                                            </PopoverContent>
-                                        </Popover>
-                                        <FormMessage />
-                                        </FormItem>
-                                    )}
-                                    />
-                                <FormField
-                                    control={form.control}
-                                    name="serviceType"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                        <FormLabel>Service Type</FormLabel>
-                                        <Select onValueChange={field.onChange} value={field.value}>
-                                            <FormControl>
-                                            <SelectTrigger>
-                                                <SelectValue placeholder="Select a service type" />
-                                            </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                <SelectItem value="sunday_service">Sunday Service</SelectItem>
-                                                <SelectItem value="teaching_service">Teaching Service</SelectItem>
-                                                <SelectItem value="prayer_service">Prayer Service</SelectItem>
-                                                <SelectItem value="all_night_miracle_service">All-night/Miracle Service</SelectItem>
-                                                <SelectItem value="convention">Convention</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-                            </CardContent>
-                        </Card>
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className='font-headline text-lg'>Offerings & Tithes</CardTitle>
-                            </CardHeader>
-                            <CardContent className='grid grid-cols-2 gap-4'>
-                                <FormField control={form.control} name="firstOffering" render={({ field }) => (
-                                    <FormItem><FormLabel>First Offering</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
-                                )} />
-                                <FormField control={form.control} name="secondOffering" render={({ field }) => (
-                                    <FormItem><FormLabel>Second Offering</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
-                                )} />
-                                <FormField control={form.control} name="childrenOffering" render={({ field }) => (
-                                    <FormItem><FormLabel>Children Offering</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
-                                )} />
-                                <FormField control={form.control} name="tithes" render={({ field }) => (
-                                    <FormItem><FormLabel>Tithes</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} readOnly={showTithers} /></FormControl><FormMessage /></FormItem>
-                                )} />
-                                <FormField control={form.control} name="covenantOffering" render={({ field }) => (
-                                    <FormItem><FormLabel>Covenant Offering</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
-                                )} />
-                                <FormField control={form.control} name="thanksgivingOffering" render={({ field }) => (
-                                    <FormItem><FormLabel>Thanksgiving</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
-                                )} />
-                                <FormField control={form.control} name="specialDonations" render={({ field }) => (
-                                    <FormItem className="col-span-2"><FormLabel>Special Offerings/Donations</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
-                                )} />
-                            </CardContent>
-                        </Card>
-                    </div>
+      
+      {userRole === 'branch' ? (
+        <Card className="flex-1">
+          <CardHeader>
+              <CardTitle className="font-headline">{isEditing ? 'Edit Income Record' : 'Log New Income'}</CardTitle>
+              <CardDescription>{isEditing ? 'Modify the details of the existing income record.' : 'Enter the details of the income received from a service or event.'}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                  <div className="grid md:grid-cols-2 gap-6">
+                      <div className="space-y-6">
+                          <Card>
+                              <CardHeader>
+                                  <CardTitle className='font-headline text-lg'>Service Details</CardTitle>
+                              </CardHeader>
+                              <CardContent className='space-y-4'>
+                                  <FormField
+                                      control={form.control}
+                                      name="serviceDate"
+                                      render={({ field }) => (
+                                          <FormItem className="flex flex-col">
+                                          <FormLabel>Service Date</FormLabel>
+                                          <Popover open={isServiceDatePickerOpen} onOpenChange={setServiceDatePickerOpen}>
+                                              <PopoverTrigger asChild>
+                                              <FormControl>
+                                                  <Button
+                                                  variant={"outline"}
+                                                  className={cn(
+                                                      "pl-3 text-left font-normal",
+                                                      !field.value && "text-muted-foreground"
+                                                  )}
+                                                  >
+                                                  {field.value ? (
+                                                      format(field.value, "PPP")
+                                                  ) : (
+                                                      <span>Pick a date</span>
+                                                  )}
+                                                  <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                                  </Button>
+                                              </FormControl>
+                                              </PopoverTrigger>
+                                              <PopoverContent className="w-auto p-0" align="start">
+                                              <Calendar
+                                                  mode="single"
+                                                  captionLayout="dropdown-buttons"
+                                                  fromYear={new Date().getFullYear() - 10}
+                                                  toYear={new Date().getFullYear()}
+                                                  selected={field.value}
+                                                  onSelect={(date) => {
+                                                      field.onChange(date)
+                                                      setServiceDatePickerOpen(false)
+                                                  }}
+                                                  disabled={(date) =>
+                                                  date > new Date() || date < new Date("1900-01-01")
+                                                  }
+                                                  initialFocus
+                                              />
+                                              </PopoverContent>
+                                          </Popover>
+                                          <FormMessage />
+                                          </FormItem>
+                                      )}
+                                      />
+                                  <FormField
+                                      control={form.control}
+                                      name="serviceType"
+                                      render={({ field }) => (
+                                          <FormItem>
+                                          <FormLabel>Service Type</FormLabel>
+                                          <Select onValueChange={field.onChange} value={field.value}>
+                                              <FormControl>
+                                              <SelectTrigger>
+                                                  <SelectValue placeholder="Select a service type" />
+                                              </SelectTrigger>
+                                              </FormControl>
+                                              <SelectContent>
+                                                  <SelectItem value="sunday_service">Sunday Service</SelectItem>
+                                                  <SelectItem value="teaching_service">Teaching Service</SelectItem>
+                                                  <SelectItem value="prayer_service">Prayer Service</SelectItem>
+                                                  <SelectItem value="all_night_miracle_service">All-night/Miracle Service</SelectItem>
+                                                  <SelectItem value="convention">Convention</SelectItem>
+                                              </SelectContent>
+                                          </Select>
+                                          <FormMessage />
+                                          </FormItem>
+                                      )}
+                                  />
+                              </CardContent>
+                          </Card>
+                          <Card>
+                              <CardHeader>
+                                  <CardTitle className='font-headline text-lg'>Offerings & Tithes</CardTitle>
+                              </CardHeader>
+                              <CardContent className='grid grid-cols-2 gap-4'>
+                                  <FormField control={form.control} name="firstOffering" render={({ field }) => (
+                                      <FormItem><FormLabel>First Offering</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
+                                  )} />
+                                  <FormField control={form.control} name="secondOffering" render={({ field }) => (
+                                      <FormItem><FormLabel>Second Offering</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
+                                  )} />
+                                  <FormField control={form.control} name="childrenOffering" render={({ field }) => (
+                                      <FormItem><FormLabel>Children Offering</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
+                                  )} />
+                                  <FormField control={form.control} name="tithes" render={({ field }) => (
+                                      <FormItem><FormLabel>Tithes</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} readOnly={showTithers} /></FormControl><FormMessage /></FormItem>
+                                  )} />
+                                  <FormField control={form.control} name="covenantOffering" render={({ field }) => (
+                                      <FormItem><FormLabel>Covenant Offering</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
+                                  )} />
+                                  <FormField control={form.control} name="thanksgivingOffering" render={({ field }) => (
+                                      <FormItem><FormLabel>Thanksgiving</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
+                                  )} />
+                                  <FormField control={form.control} name="specialDonations" render={({ field }) => (
+                                      <FormItem className="col-span-2"><FormLabel>Special Offerings/Donations</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
+                                  )} />
+                              </CardContent>
+                          </Card>
+                      </div>
 
-                    <div className="space-y-6">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className='font-headline text-lg'>Deposit & Payment</CardTitle>
-                            </CardHeader>
-                            <CardContent className='space-y-4'>
-                                <FormField
-                                    control={form.control}
-                                    name="depositDate"
-                                    render={({ field }) => (
-                                        <FormItem className="flex flex-col">
-                                        <FormLabel>Deposit Date</FormLabel>
-                                        <Popover open={isDepositDatePickerOpen} onOpenChange={setDepositDatePickerOpen}>
-                                            <PopoverTrigger asChild>
-                                            <FormControl>
-                                                <Button
-                                                variant={"outline"}
-                                                className={cn(
-                                                    "pl-3 text-left font-normal",
-                                                    !field.value && "text-muted-foreground"
-                                                )}
-                                                >
-                                                {field.value ? (
-                                                    format(field.value, "PPP")
-                                                ) : (
-                                                    <span>Pick a date</span>
-                                                )}
-                                                <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                                                </Button>
-                                            </FormControl>
-                                            </PopoverTrigger>
-                                            <PopoverContent className="w-auto p-0" align="start">
-                                            <Calendar
-                                                mode="single"
-                                                captionLayout="dropdown-buttons"
-                                                fromYear={new Date().getFullYear() - 10}
-                                                toYear={new Date().getFullYear()}
-                                                selected={field.value}
-                                                onSelect={(date) => {
-                                                    field.onChange(date)
-                                                    setDepositDatePickerOpen(false)
-                                                }}
-                                                disabled={(date) =>
-                                                date > new Date() || date < new Date("1900-01-01")
-                                                }
-                                                initialFocus
-                                            />
-                                            </PopoverContent>
-                                        </Popover>
-                                        <FormMessage />
-                                        </FormItem>
-                                    )}
-                                    />
-                                <FormField
-                                    control={form.control}
-                                    name="paymentMethod"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                        <FormLabel>Payment Method</FormLabel>
-                                        <Select onValueChange={field.onChange} value={field.value}>
-                                            <FormControl>
-                                            <SelectTrigger>
-                                                <SelectValue placeholder="Select a payment method" />
-                                            </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                <SelectItem value="cash">Cash</SelectItem>
-                                                <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
-                                                <SelectItem value="cheque">Cheque</SelectItem>
-                                                <SelectItem value="momo_transfer">MoMo Transfer</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-                                <FormField control={form.control} name="paymentReference" render={({ field }) => (
-                                    <FormItem><FormLabel>Payment Reference</FormLabel><FormControl><Input placeholder="e.g., Transaction ID" {...field} /></FormControl><FormMessage /></FormItem>
-                                )} />
-                            </CardContent>
-                        </Card>
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className='font-headline text-lg'>Tither Information</CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <Button type="button" variant="outline" className="w-full" onClick={handleLoadTithers} disabled={isEditing}>
-                                    <UserCheck className="mr-2 h-4 w-4"/>
-                                    Load Tithers
-                                </Button>
-                                {showTithers && loadedTithers.length > 0 && (
-                                    <div className="rounded-md border">
-                                        <Table>
-                                            <TableHeader>
-                                                <TableRow>
-                                                    <TableHead>Tither Name</TableHead>
-                                                    <TableHead className="text-right">Amount</TableHead>
-                                                </TableRow>
-                                            </TableHeader>
-                                            <TableBody>
-                                                {loadedTithers.map((tither) => (
-                                                    <TableRow key={tither.id}>
-                                                        <TableCell className="font-medium">{tither.name}</TableCell>
-                                                        <TableCell className="text-right">GH₵{tither.amount.toFixed(2)}</TableCell>
-                                                    </TableRow>
-                                                ))}
-                                            </TableBody>
-                                        </Table>
-                                    </div>
-                                )}
-                            </CardContent>
-                        </Card>
-                    </div>
-                </div>
-                <div className="flex justify-end gap-2">
-                    {isEditing && (
-                        <Button type="button" variant="outline" onClick={handleCancelEdit}>
-                            <X className="mr-2 h-4 w-4" />
-                            Cancel Edit
-                        </Button>
-                    )}
-                    <Button type="submit">{isEditing ? 'Update Record' : 'Save Income Record'}</Button>
-                </div>
-            </form>
-          </Form>
-        </CardContent>
-      </Card>
+                      <div className="space-y-6">
+                          <Card>
+                              <CardHeader>
+                                  <CardTitle className='font-headline text-lg'>Deposit & Payment</CardTitle>
+                              </CardHeader>
+                              <CardContent className='space-y-4'>
+                                  <FormField
+                                      control={form.control}
+                                      name="depositDate"
+                                      render={({ field }) => (
+                                          <FormItem className="flex flex-col">
+                                          <FormLabel>Deposit Date</FormLabel>
+                                          <Popover open={isDepositDatePickerOpen} onOpenChange={setDepositDatePickerOpen}>
+                                              <PopoverTrigger asChild>
+                                              <FormControl>
+                                                  <Button
+                                                  variant={"outline"}
+                                                  className={cn(
+                                                      "pl-3 text-left font-normal",
+                                                      !field.value && "text-muted-foreground"
+                                                  )}
+                                                  >
+                                                  {field.value ? (
+                                                      format(field.value, "PPP")
+                                                  ) : (
+                                                      <span>Pick a date</span>
+                                                  )}
+                                                  <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                                  </Button>
+                                              </FormControl>
+                                              </PopoverTrigger>
+                                              <PopoverContent className="w-auto p-0" align="start">
+                                              <Calendar
+                                                  mode="single"
+                                                  captionLayout="dropdown-buttons"
+                                                  fromYear={new Date().getFullYear() - 10}
+                                                  toYear={new Date().getFullYear()}
+                                                  selected={field.value}
+                                                  onSelect={(date) => {
+                                                      field.onChange(date)
+                                                      setDepositDatePickerOpen(false)
+                                                  }}
+                                                  disabled={(date) =>
+                                                  date > new Date() || date < new Date("1900-01-01")
+                                                  }
+                                                  initialFocus
+                                              />
+                                              </PopoverContent>
+                                          </Popover>
+                                          <FormMessage />
+                                          </FormItem>
+                                      )}
+                                      />
+                                  <FormField
+                                      control={form.control}
+                                      name="paymentMethod"
+                                      render={({ field }) => (
+                                          <FormItem>
+                                          <FormLabel>Payment Method</FormLabel>
+                                          <Select onValueChange={field.onChange} value={field.value}>
+                                              <FormControl>
+                                              <SelectTrigger>
+                                                  <SelectValue placeholder="Select a payment method" />
+                                              </SelectTrigger>
+                                              </FormControl>
+                                              <SelectContent>
+                                                  <SelectItem value="cash">Cash</SelectItem>
+                                                  <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
+                                                  <SelectItem value="cheque">Cheque</SelectItem>
+                                                  <SelectItem value="momo_transfer">MoMo Transfer</SelectItem>
+                                              </SelectContent>
+                                          </Select>
+                                          <FormMessage />
+                                          </FormItem>
+                                      )}
+                                  />
+                                  <FormField control={form.control} name="paymentReference" render={({ field }) => (
+                                      <FormItem><FormLabel>Payment Reference</FormLabel><FormControl><Input placeholder="e.g., Transaction ID" {...field} /></FormControl><FormMessage /></FormItem>
+                                  )} />
+                              </CardContent>
+                          </Card>
+                          <Card>
+                              <CardHeader>
+                                  <CardTitle className='font-headline text-lg'>Tither Information</CardTitle>
+                              </CardHeader>
+                              <CardContent className="space-y-4">
+                                  <Button type="button" variant="outline" className="w-full" onClick={handleLoadTithers} disabled={isEditing}>
+                                      <UserCheck className="mr-2 h-4 w-4"/>
+                                      Load Tithers
+                                  </Button>
+                                  {showTithers && loadedTithers.length > 0 && (
+                                      <div className="rounded-md border">
+                                          <Table>
+                                              <TableHeader>
+                                                  <TableRow>
+                                                      <TableHead>Tither Name</TableHead>
+                                                      <TableHead className="text-right">Amount</TableHead>
+                                                  </TableRow>
+                                              </TableHeader>
+                                              <TableBody>
+                                                  {loadedTithers.map((tither) => (
+                                                      <TableRow key={tither.id}>
+                                                          <TableCell className="font-medium">{tither.name}</TableCell>
+                                                          <TableCell className="text-right">GH₵{tither.amount.toFixed(2)}</TableCell>
+                                                      </TableRow>
+                                                  ))}
+                                              </TableBody>
+                                          </Table>
+                                      </div>
+                                  )}
+                              </CardContent>
+                          </Card>
+                      </div>
+                  </div>
+                  <div className="flex justify-end gap-2">
+                      {isEditing && (
+                          <Button type="button" variant="outline" onClick={handleCancelEdit}>
+                              <X className="mr-2 h-4 w-4" />
+                              Cancel Edit
+                          </Button>
+                      )}
+                      <Button type="submit">{isEditing ? 'Update Record' : 'Save Income Record'}</Button>
+                  </div>
+              </form>
+            </Form>
+          </CardContent>
+        </Card>
+      ) : null}
         
         {incomeRecords.length > 0 && (
             <Card>
                 <CardHeader>
                     <CardTitle className="font-headline">Saved Income Records</CardTitle>
+                    {userRole === 'admin' && <CardDescription>Consolidated view of all branch income records. Data entry is disabled.</CardDescription>}
                 </CardHeader>
                 <CardContent>
                     <Table>
@@ -420,21 +421,23 @@ export default function IncomePage() {
                                 <TableHead>Service Type</TableHead>
                                 <TableHead className="text-right">Total Income</TableHead>
                                 <TableHead>Payment Method</TableHead>
-                                <TableHead className='text-right'>Actions</TableHead>
+                                {userRole === 'branch' && <TableHead className='text-right'>Actions</TableHead>}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {incomeRecords.map((record, index) => (
-                                <TableRow key={index} onDoubleClick={() => handleEdit(index)} className="cursor-pointer">
+                                <TableRow key={index} onDoubleClick={() => handleEdit(index)} className={userRole === 'branch' ? "cursor-pointer" : ""}>
                                     <TableCell>{format(record.serviceDate, "PPP")}</TableCell>
                                     <TableCell className="capitalize">{record.serviceType.replace(/_/g, " ")}</TableCell>
                                     <TableCell className="text-right">GH₵{totalIncomeForRecord(record).toFixed(2)}</TableCell>
                                     <TableCell className="capitalize">{record.paymentMethod.replace(/_/g, " ")}</TableCell>
-                                    <TableCell className="text-right">
-                                        <Button variant="ghost" size="icon" onClick={() => handleEdit(index)}>
-                                            <Pencil className="h-4 w-4" />
-                                        </Button>
-                                    </TableCell>
+                                    {userRole === 'branch' && (
+                                      <TableCell className="text-right">
+                                          <Button variant="ghost" size="icon" onClick={() => handleEdit(index)}>
+                                              <Pencil className="h-4 w-4" />
+                                          </Button>
+                                      </TableCell>
+                                    )}
                                 </TableRow>
                             ))}
                         </TableBody>

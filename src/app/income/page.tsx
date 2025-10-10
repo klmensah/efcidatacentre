@@ -262,10 +262,10 @@ export default function IncomePage() {
                                     <FormItem><FormLabel>Covenant Offering</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
                                 )} />
                                 <FormField control={form.control} name="thanksgivingOffering" render={({ field }) => (
-                                    <FormItem><FormLabel>Thanksgiving Offering</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
+                                    <FormItem><FormLabel>Thanksgiving</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
                                 )} />
                                 <FormField control={form.control} name="specialDonations" render={({ field }) => (
-                                    <FormItem className="col-span-2"><FormLabel>Special Offerings/Donations</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
+                                    <FormItem className="col-span-2"><FormLabel>Special Offerings</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
                                 )} />
                             </CardContent>
                         </Card>
@@ -434,3 +434,5 @@ export default function IncomePage() {
     </div>
   );
 }
+
+    

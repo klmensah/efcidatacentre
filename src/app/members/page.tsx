@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from 'date-fns';
-import { Calendar as CalendarIcon, UserPlus, Pencil, X } from 'lucide-react';
+import { Calendar as CalendarIcon, UserPlus, Pencil, X, Eye } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -33,6 +33,7 @@ const FormSchema = z.object({
   nextOfKinName: z.string().min(2, 'Next of kin name is required.'),
   nextOfKinPhone: z.string().min(10, 'A valid phone number is required.'),
   department: z.string().optional(),
+  passportPhotoUrl: z.string().url('Please enter a valid URL.').optional().or(z.literal('')),
 });
 
 type MemberFormValues = z.infer<typeof FormSchema>;
@@ -51,6 +52,7 @@ const defaultFormValues: Partial<MemberFormValues> = {
   nextOfKinName: '',
   nextOfKinPhone: '',
   department: '',
+  passportPhotoUrl: '',
 };
 
 export default function MembersPage() {
@@ -78,6 +80,18 @@ export default function MembersPage() {
   function handleCancelEdit() {
     setEditingMemberIndex(null);
     form.reset(defaultFormValues);
+  }
+
+  function handleViewPhoto(url: string | undefined) {
+    if (url) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } else {
+      toast({
+        variant: "destructive",
+        title: "No Photo",
+        description: "There is no photo link for this member.",
+      });
+    }
   }
 
   function onSubmit(data: MemberFormValues) {
@@ -158,6 +172,11 @@ export default function MembersPage() {
                         <FormItem><FormLabel>Next of Kin Phone</FormLabel><FormControl><Input placeholder="e.g., 024-765-4321" {...field} /></FormControl><FormMessage /></FormItem>
                     )} />
                 </div>
+                <div className="md:col-span-2 lg:col-span-3">
+                  <FormField control={form.control} name="passportPhotoUrl" render={({ field }) => (
+                        <FormItem><FormLabel>Passport Photo Link</FormLabel><FormControl><Input placeholder="https://example.com/photo.jpg" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                </div>
               </div>
               <div className="flex justify-end gap-2">
                 {isEditing && (
@@ -198,6 +217,9 @@ export default function MembersPage() {
                     <TableCell>{member.contactPhone}</TableCell>
                     <TableCell>{member.department || 'N/A'}</TableCell>
                     <TableCell className="text-right">
+                       <Button variant="ghost" size="icon" onClick={() => handleViewPhoto(member.passportPhotoUrl)} disabled={!member.passportPhotoUrl}>
+                        <Eye className="h-4 w-4" />
+                      </Button>
                       <Button variant="ghost" size="icon" onClick={() => handleEdit(index)}>
                         <Pencil className="h-4 w-4" />
                       </Button>

@@ -1,105 +1,170 @@
 /**
- * @file Firebase Security Rules
- * @description This ruleset enforces a strict user-ownership model for user profiles and a branch-scoping model for branch-related data.
+ * @file Firestore Security Rules
+ * @description This ruleset enforces a user-ownership model for user profiles and a branch-based access control for branch data.
  *
  * Data Structure:
- * - /users/{userId}: Stores individual user profiles. Access is restricted to the owning user (self-creation allowed).
- * - /branches/{branchId}: Stores branch information. Access is not explicitly defined here and can be determined based on roles.
- * - /branches/{branchId}/...: Subcollections under each branch, storing data scoped to that branch.
+ * - /users/{userId}: Stores individual user profiles.  'userId' MUST match the Firebase Auth UID.
+ * - /branches/{branchId}: Stores branch information.
+ * - /branches/{branchId}/...: Subcollections for branch-specific data (service data, sermons, expenditures, etc.).
  *
  * Key Security Decisions:
- * - Users can only read and write their own profile data.
- * - Listing the /users collection is disallowed to protect user privacy.
- * - Subcollections under /branches/{branchId} inherit branch-level scoping.
- * - No role-based access control is enforced beyond user ownership in this initial prototype.
+ * - User profiles are only accessible and modifiable by the owning user (or an admin).
+ * - Branch data is accessible to users with the 'branch' role, with implicit trust that application logic ensures data consistency within branches.  Admin access is also granted.
+ * - Listing of users is forbidden to prevent data scraping.
+ * - Data shape is not strictly validated during this prototyping phase.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to user profile documents.
+     * @description Secures user profiles, allowing only the owner or an admin to read and write.
      * @path /users/{userId}
-     * @allow (create) User 'pNO7aWZZJbV1ahFpByI86heKtOf2' can create their profile if userId matches their auth UID.
-     * @allow (get, update, delete) User 'pNO7aWZZJbV1ahFpByI86heKtOf2' can read/write their profile if userId matches their auth UID.
-     * @deny (create) User 'incorrectUID' cannot create a profile for another user.
-     * @deny (get, update, delete) User 'incorrectUID' cannot read/write another user's profile.
-     * @principle Enforces document ownership for reads and writes.
+     * @allow (get, update, delete) if isSignedIn() && (isOwner(userId) || isAdmin())
+     * @allow (create) if isSignedIn() && isSelfCreation(userId)
+     * @allow (list) if false
+     * @deny (create) if !isSelfCreation(userId)
+     * @deny (get, update, delete) if !isSignedIn() || (!isOwner(userId) && !isAdmin())
+     * @principle Enforces document ownership for writes and restricts access to a user's own data.
      */
     match /users/{userId} {
-      //Utility function
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      //Helper function to check is the user is the owner
-      function isOwner(userId) {
-        return isSignedIn() && request.auth.uid == userId;
-      }
-      
-      //Helper function to check if an existing user is the owner
-      function isExistingOwner(userId) {
-        return isSignedIn() && request.auth.uid == userId;
-      }
-
-      // Helper function to check that on create the userId is set to the document and the request.auth.uid are equivalent.
-      function isCreatingOwnedBy(userId){
-        return isSignedIn() && request.auth.uid == userId;
-      }
-
-      // Helper function to check if a immutable field matches an existing document's data.
-      function isImmutableField(field){
-        return request.resource.data[field] == resource.data[field];
-      }
-
-      allow get: if isOwner(userId);
+      allow get: if isSignedIn() && (isOwner(userId) || isAdmin());
       allow list: if false;
-
-      allow create: if isCreatingOwnedBy(userId) && request.resource.data.uid == request.auth.uid;
-      allow update: if isOwner(userId);
-      allow delete: if isOwner(userId);
+      allow create: if isSignedIn() && isSelfCreation(userId);
+      allow update: if isSignedIn() && (isOwner(userId) || isAdmin());
+      allow delete: if isSignedIn() && (isOwner(userId) || isAdmin());
     }
 
     /**
-     * @description Controls access to branch documents.
+     * @description Secures branch information, allowing only branch users or admins to read and write.
      * @path /branches/{branchId}
-     * @allow (get, list) Allow anyone to read branch information.
-     * @deny (create, update, delete) Only authenticated users can create, update, or delete branches.
-     * @principle Allows public read access but restricts write access.
+     * @allow (get, list) if isSignedIn() && (isBranchUser() || isAdmin());
+     * @allow (create, update, delete) if isSignedIn() && (isBranchUser() || isAdmin());
+     * @deny (get, list, create, update, delete) if !isSignedIn() || (!isBranchUser() && !isAdmin());
+     * @principle Restricts access to branch data based on the user's role.
      */
     match /branches/{branchId} {
-      allow get, list: if true;
-      allow create, update, delete: if isSignedIn(); // TODO: Add branch creation/modification logic
+      allow get: if isSignedIn() && (isBranchUser() || isAdmin());
+      allow list: if isSignedIn() && (isBranchUser() || isAdmin());
+      allow create: if isSignedIn() && (isBranchUser() || isAdmin());
+      allow update: if isSignedIn() && (isBranchUser() || isAdmin());
+      allow delete: if isSignedIn() && (isBranchUser() || isAdmin());
 
-      match /branches/{branchId}/service_data/{serviceDataId} {
-        allow get, list: if true;
-        allow create, update, delete: if isSignedIn(); // TODO: Add branch creation/modification logic
+      /**
+       * @description Secures service data for a specific branch.
+       * @path /branches/{branchId}/service_data/{serviceDataId}
+       * @allow (get, list) if isSignedIn() && (isBranchUser() || isAdmin());
+       * @allow (create, update, delete) if isSignedIn() && (isBranchUser() || isAdmin());
+       * @deny (get, list, create, update, delete) if !isSignedIn() || (!isBranchUser() && !isAdmin());
+       * @principle Restricts access to branch subcollection based on the user's role.
+       */
+      match /service_data/{serviceDataId} {
+        allow get: if isSignedIn() && (isBranchUser() || isAdmin());
+        allow list: if isSignedIn() && (isBranchUser() || isAdmin());
+        allow create: if isSignedIn() && (isBranchUser() || isAdmin());
+        allow update: if isSignedIn() && (isBranchUser() || isAdmin());
+        allow delete: if isSignedIn() && (isBranchUser() || isAdmin());
       }
 
-      match /branches/{branchId}/sermons/{sermonId} {
-        allow get, list: if true;
-        allow create, update, delete: if isSignedIn(); // TODO: Add branch creation/modification logic
+      /**
+       * @description Secures sermon logs for a specific branch.
+       * @path /branches/{branchId}/sermons/{sermonId}
+       * @allow (get, list) if isSignedIn() && (isBranchUser() || isAdmin());
+       * @allow (create, update, delete) if isSignedIn() && (isBranchUser() || isAdmin());
+       * @deny (get, list, create, update, delete) if !isSignedIn() || (!isBranchUser() && !isAdmin());
+       * @principle Restricts access to branch subcollection based on the user's role.
+       */
+      match /sermons/{sermonId} {
+        allow get: if isSignedIn() && (isBranchUser() || isAdmin());
+        allow list: if isSignedIn() && (isBranchUser() || isAdmin());
+        allow create: if isSignedIn() && (isBranchUser() || isAdmin());
+        allow update: if isSignedIn() && (isBranchUser() || isAdmin());
+        allow delete: if isSignedIn() && (isBranchUser() || isAdmin());
       }
 
-      match /branches/{branchId}/expenditures/{expenditureId} {
-        allow get, list: if true;
-        allow create, update, delete: if isSignedIn(); // TODO: Add branch creation/modification logic
+      /**
+       * @description Secures expenditure logs for a specific branch.
+       * @path /branches/{branchId}/expenditures/{expenditureId}
+       * @allow (get, list) if isSignedIn() && (isBranchUser() || isAdmin());
+       * @allow (create, update, delete) if isSignedIn() && (isBranchUser() || isAdmin());
+       * @deny (get, list, create, update, delete) if !isSignedIn() || (!isBranchUser() && !isAdmin());
+       * @principle Restricts access to branch subcollection based on the user's role.
+       */
+      match /expenditures/{expenditureId} {
+        allow get: if isSignedIn() && (isBranchUser() || isAdmin());
+        allow list: if isSignedIn() && (isBranchUser() || isAdmin());
+        allow create: if isSignedIn() && (isBranchUser() || isAdmin());
+        allow update: if isSignedIn() && (isBranchUser() || isAdmin());
+        allow delete: if isSignedIn() && (isBranchUser() || isAdmin());
       }
 
-      match /branches/{branchId}/monthly_contributions/{contributionId} {
-        allow get, list: if true;
-        allow create, update, delete: if isSignedIn(); // TODO: Add branch creation/modification logic
+      /**
+       * @description Secures monthly contribution summaries for a specific branch.
+       * @path /branches/{branchId}/monthly_contributions/{contributionId}
+       * @allow (get, list) if isSignedIn() && (isBranchUser() || isAdmin());
+       * @allow (create, update, delete) if isSignedIn() && (isBranchUser() || isAdmin());
+       * @deny (get, list, create, update, delete) if !isSignedIn() || (!isBranchUser() && !isAdmin());
+       * @principle Restricts access to branch subcollection based on the user's role.
+       */
+      match /monthly_contributions/{contributionId} {
+        allow get: if isSignedIn() && (isBranchUser() || isAdmin());
+        allow list: if isSignedIn() && (isBranchUser() || isAdmin());
+        allow create: if isSignedIn() && (isBranchUser() || isAdmin());
+        allow update: if isSignedIn() && (isBranchUser() || isAdmin());
+        allow delete: if isSignedIn() && (isBranchUser() || isAdmin());
       }
 
-      match /branches/{branchId}/tithers/{titherId} {
-        allow get, list: if true;
-        allow create, update, delete: if isSignedIn(); // TODO: Add branch creation/modification logic
+      /**
+       * @description Secures tither information for a specific branch.
+       * @path /branches/{branchId}/tithers/{titherId}
+       * @allow (get, list) if isSignedIn() && (isBranchUser() || isAdmin());
+       * @allow (create, update, delete) if isSignedIn() && (isBranchUser() || isAdmin());
+       * @deny (get, list, create, update, delete) if !isSignedIn() || (!isBranchUser() && !isAdmin());
+       * @principle Restricts access to branch subcollection based on the user's role.
+       */
+      match /tithers/{titherId} {
+        allow get: if isSignedIn() && (isBranchUser() || isAdmin());
+        allow list: if isSignedIn() && (isBranchUser() || isAdmin());
+        allow create: if isSignedIn() && (isBranchUser() || isAdmin());
+        allow update: if isSignedIn() && (isBranchUser() || isAdmin());
+        allow delete: if isSignedIn() && (isBranchUser() || isAdmin());
       }
 
-      match /branches/{branchId}/members/{memberId} {
-        allow get, list: if true;
-        allow create, update, delete: if isSignedIn(); // TODO: Add branch creation/modification logic
+      /**
+       * @description Secures member directory information for a specific branch.
+       * @path /branches/{branchId}/members/{memberId}
+       * @allow (get, list) if isSignedIn() && (isBranchUser() || isAdmin());
+       * @allow (create, update, delete) if isSignedIn() && (isBranchUser() || isAdmin());
+       * @deny (get, list, create, update, delete) if !isSignedIn() || (!isBranchUser() && !isAdmin());
+       * @principle Restricts access to branch subcollection based on the user's role.
+       */
+      match /members/{memberId} {
+        allow get: if isSignedIn() && (isBranchUser() || isAdmin());
+        allow list: if isSignedIn() && (isBranchUser() || isAdmin());
+        allow create: if isSignedIn() && (isBranchUser() || isAdmin());
+        allow update: if isSignedIn() && (isBranchUser() || isAdmin());
+        allow delete: if isSignedIn() && (isBranchUser() || isAdmin());
       }
+    }
+    
+    function isSignedIn() {
+        return request.auth != null;
+    }
+
+    function isOwner(userId) {
+        return request.auth.uid == userId;
+    }
+
+    function isSelfCreation(userId) {
+        return request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+        return isSignedIn() && request.auth.token.role == "admin";
+    }
+
+    function isBranchUser() {
+      return isSignedIn() && request.auth.token.role == "branch";
     }
   }
 }

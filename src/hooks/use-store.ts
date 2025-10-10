@@ -61,7 +61,12 @@ type ServiceRecord = {
     remarks?: string;
 };
 
+type UserRole = 'admin' | 'branch';
+
 type AppState = {
+  // App state
+  userRole: UserRole;
+  
   // Data
   tithers: Tither[];
   members: Member[];
@@ -71,6 +76,7 @@ type AppState = {
   serviceRecords: ServiceRecord[];
 
   // Actions
+  setUserRole: (role: UserRole) => void;
   addTither: (tither: Tither) => void;
   updateTither: (index: number, tither: Tither) => void;
   addMember: (member: Member) => void;
@@ -90,6 +96,7 @@ export const useAppStore = create<AppState>()(
     persist(
       immer((set) => ({
         // Initial state
+        userRole: 'branch',
         tithers: tithersData,
         members: membersData,
         incomeRecords: [],
@@ -98,6 +105,8 @@ export const useAppStore = create<AppState>()(
         serviceRecords: [],
         
         // Actions
+        setUserRole: (role) => set({ userRole: role }),
+
         addTither: (tither) => set(state => { state.tithers.push(tither) }),
         updateTither: (index, tither) => set(state => { state.tithers[index] = tither }),
 

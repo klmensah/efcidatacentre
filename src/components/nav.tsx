@@ -9,11 +9,13 @@ import {
   Landmark,
   LayoutDashboard,
   DollarSign,
+  Shield,
 } from 'lucide-react';
 import {
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
+  SidebarSeparator,
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -29,10 +31,15 @@ const navItems = [
   { href: '/reports', label: 'Reports', icon: <FileText /> },
 ];
 
+const adminNavItems = [
+    { href: '/admin', label: 'Admin Dashboard', icon: <Shield /> },
+]
+
 export function Nav() {
   const pathname = usePathname();
 
   return (
+    <>
     <SidebarMenu>
       {navItems.map((item) => (
         <SidebarMenuItem key={item.href}>
@@ -49,5 +56,23 @@ export function Nav() {
         </SidebarMenuItem>
       ))}
     </SidebarMenu>
+    <SidebarSeparator />
+    <SidebarMenu>
+         {adminNavItems.map((item) => (
+        <SidebarMenuItem key={item.href}>
+            <SidebarMenuButton
+                asChild
+                isActive={pathname === item.href}
+                tooltip={item.label}
+            >
+                <Link href={item.href}>
+                {item.icon}
+                <span>{item.label}</span>
+                </Link>
+            </SidebarMenuButton>
+        </SidebarMenuItem>
+      ))}
+    </SidebarMenu>
+    </>
   );
 }

@@ -4,18 +4,23 @@ import * as React from 'react';
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarHeader,
   SidebarInset,
   SidebarProvider,
   SidebarTrigger,
 } from '@/components/ui/sidebar';
 import { Nav } from './nav';
-import { Church } from 'lucide-react';
+import { Church, Briefcase, Shield } from 'lucide-react';
 import { usePathname } from 'next/navigation';
+import { useAppStore } from '@/hooks/use-store';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setSidebarOpen] = React.useState(true);
   const pathname = usePathname();
+  const { userRole, setUserRole } = useAppStore();
 
   React.useEffect(() => {
     const getInitialSidebarState = () => {
@@ -41,6 +46,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <SidebarContent>
           <Nav />
         </SidebarContent>
+        <SidebarFooter>
+          <div className="flex items-center gap-3 rounded-lg bg-sidebar-accent p-3 text-sidebar-accent-foreground">
+            {userRole === 'admin' ? <Shield className="h-5 w-5" /> : <Briefcase className="h-5 w-5" />}
+            <div className="flex-1 space-y-1">
+                <Label htmlFor="role-switcher" className="text-sm font-medium">
+                {userRole === 'admin' ? 'Admin View' : 'Branch View'}
+                </Label>
+                <p className="text-xs opacity-70">Toggle user role</p>
+            </div>
+            <Switch
+              id="role-switcher"
+              checked={userRole === 'admin'}
+              onCheckedChange={(checked) => setUserRole(checked ? 'admin' : 'branch')}
+              aria-label="Toggle user role"
+            />
+          </div>
+        </SidebarFooter>
       </Sidebar>
       <SidebarInset className="max-w-full overflow-x-hidden p-4 md:p-6">
         <div className="flex items-center gap-2 pb-4 md:hidden">

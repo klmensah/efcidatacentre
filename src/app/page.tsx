@@ -5,61 +5,54 @@ import ReportChart from '@/components/dashboard/report-chart';
 import AttendanceChart from '@/components/dashboard/attendance-chart';
 import { attendanceData, incomeData } from '@/lib/mock-data';
 import DataAnalysisClient from '@/components/dashboard/data-analysis-client';
+import Link from 'next/link';
 
 export default function DashboardPage() {
   return (
     <div className="flex flex-col gap-8">
-      <h1 className="text-3xl font-headline font-bold">Dashboard</h1>
+      <h1 className="text-3xl font-headline font-bold">Branch Dashboard</h1>
       
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <StatCard 
-          title="Total Income"
-          value="GH₵125,430.50"
+          title="Today's Income"
+          value="GH₵1,430.50"
           icon={<DollarSign className="h-4 w-4 text-muted-foreground" />}
-          description="+20.1% from last month"
+          description="From today's service"
         />
         <StatCard 
-          title="Total Attendance"
-          value="12,345"
+          title="Today's Attendance"
+          value="145"
           icon={<Users className="h-4 w-4 text-muted-foreground" />}
-          description="+180 from last month"
+          description="+10 from last service"
         />
         <StatCard 
           title="New Members"
-          value="+23"
+          value="+3"
           icon={<Users className="h-4 w-4 text-muted-foreground" />}
-          description="+5 this month"
+          description="Joined today"
         />
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="font-headline">Income Overview</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ReportChart data={incomeData} />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="font-headline">Attendance Overview</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <AttendanceChart data={attendanceData} />
-          </CardContent>
-        </Card>
-      </div>
-
       <Card>
-        <CardHeader className="flex flex-row items-center gap-2">
-          <BrainCircuit className="h-6 w-6 text-primary" />
-          <CardTitle className="font-headline">AI Data Anomaly Analysis</CardTitle>
+        <CardHeader>
+            <CardTitle className="font-headline">Quick Actions</CardTitle>
         </CardHeader>
-        <CardContent>
-          <DataAnalysisClient />
+        <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <Link href="/services" className="bg-primary/10 text-primary p-4 rounded-lg text-center hover:bg-primary/20 transition-colors">
+                <p className="font-semibold">Log Service</p>
+            </Link>
+            <Link href="/income" className="bg-primary/10 text-primary p-4 rounded-lg text-center hover:bg-primary/20 transition-colors">
+                <p className="font-semibold">Log Income</p>
+            </Link>
+            <Link href="/expenditures" className="bg-primary/10 text-primary p-4 rounded-lg text-center hover:bg-primary/20 transition-colors">
+                <p className="font-semibold">Log Expenditure</p>
+            </Link>
+             <Link href="/members" className="bg-primary/10 text-primary p-4 rounded-lg text-center hover:bg-primary/20 transition-colors">
+                <p className="font-semibold">Add Member</p>
+            </Link>
         </CardContent>
       </Card>
+
     </div>
   );
 }

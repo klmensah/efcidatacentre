@@ -1,6 +1,6 @@
 
 'use client';
-import { useState } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -28,8 +28,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { useAppStore } from '@/hooks/use-store';
-import { useUser } from '@/firebase';
+import { useUser, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { type UserProfile } from '@/firebase/auth/use-user';
+import { collection } from 'firebase/firestore';
 
 const FormSchema = z.object({
   reportType: z.enum(['income_summary', 'expenditure_summary', 'income_vs_expenditure', 'tithers', 'monthly_contributions']),
@@ -49,6 +50,23 @@ export default function ReportsPage() {
   const [isEndDatePickerOpen, setEndDatePickerOpen] = useState(false);
   const { profile } = useUser();
   const userRole = profile?.role;
+  const firestore = useFirestore();
+
+  const usersQuery = useMemoFirebase(() => {
+    if (!firestore || userRole !== 'admin') return null;
+    return collection(firestore, 'users');
+  }, [firestore, userRole]);
+
+  const { data: users } = useCollection<UserProfile>(usersQuery);
+
+  const branchOptions = useMemo(() => {
+    if (!users) return [];
+    const branchNames = users
+        .map(user => user.branchName)
+        .filter((name): name is string => !!name && name !== 'Admin');
+    return [...new Set(branchNames)];
+  }, [users]);
+
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
@@ -113,9 +131,9 @@ export default function ReportsPage() {
                           </FormControl>
                           <SelectContent>
                             <SelectItem value="all">All Branches</SelectItem>
-                            <SelectItem value="headquarters">Headquarters</SelectItem>
-                            <SelectItem value="kumasi">Kumasi Branch</SelectItem>
-                            <SelectItem value="takoradi">Takoradi Branch</SelectItem>
+                            {branchOptions.map(branchName => (
+                              <SelectItem key={branchName} value={branchName}>{branchName}</SelectItem>
+                            ))}
                           </SelectContent>
                         </Select>
                         <FormMessage />
@@ -250,6 +268,3 @@ export default function ReportsPage() {
     </div>
   );
 }
-
-    
-

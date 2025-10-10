@@ -16,7 +16,6 @@ import {
 import { Nav } from './nav';
 import { Church, Briefcase, Shield, Home, LogOut } from 'lucide-react';
 import { usePathname } from 'next/navigation';
-import { useAppStore } from '@/hooks/use-store';
 import { Label } from '@/components/ui/label';
 import { useAuth, useUser } from '@/firebase';
 import { signOut } from 'firebase/auth';
@@ -26,7 +25,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setSidebarOpen] = React.useState(true);
   const pathname = usePathname();
   const { profile } = useUser();
-  const { branchName, setBranchName } = useAppStore();
   const auth = useAuth();
   const userRole = profile?.role;
 
@@ -68,9 +66,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <SidebarInput 
                 id="branch-name"
                 className='pl-8'
-                value={userRole === 'admin' ? 'Admin' : branchName}
-                onChange={(e) => userRole === 'branch' && setBranchName(e.target.value)}
-                readOnly={userRole === 'admin'}
+                value={profile?.branchName || (userRole === 'admin' ? 'Admin' : '')}
+                readOnly
               />
             </div>
           </div>

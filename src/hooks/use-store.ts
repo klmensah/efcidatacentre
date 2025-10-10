@@ -1,3 +1,4 @@
+
 'use client';
 import { create } from 'zustand';
 import { tithersData, membersData } from '@/lib/mock-data';
@@ -62,9 +63,6 @@ type ServiceRecord = {
 };
 
 type AppState = {
-  // App state
-  branchName: string;
-  
   // Data
   tithers: Tither[];
   members: Member[];
@@ -74,7 +72,6 @@ type AppState = {
   serviceRecords: ServiceRecord[];
 
   // Actions
-  setBranchName: (name: string) => void;
   addTither: (tither: Tither) => void;
   updateTither: (index: number, tither: Tither) => void;
   addMember: (member: Member) => void;
@@ -94,7 +91,6 @@ export const useAppStore = create<AppState>()(
     persist(
       immer((set) => ({
         // Initial state
-        branchName: 'Headquarters',
         tithers: tithersData,
         members: membersData,
         incomeRecords: [],
@@ -103,8 +99,6 @@ export const useAppStore = create<AppState>()(
         serviceRecords: [],
         
         // Actions
-        setBranchName: (name) => set({ branchName: name }),
-
         addTither: (tither) => set(state => { state.tithers.push(tither) }),
         updateTither: (index, tither) => set(state => { state.tithers[index] = tither }),
 

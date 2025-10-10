@@ -9,6 +9,7 @@
         "email": { "type": "string", "format": "email", "description": "The user's email address." },
         "displayName": { "type": "string", "description": "The user's display name." },
         "photoURL": { "type": "string", "format": "uri", "description": "URL to the user's profile picture." },
+        "branchName": { "type": "string", "description": "The name of the user's branch." },
         "role": { "type": "string", "enum": ["admin", "branch"], "description": "The user's role in the application." },
         "status": { "type": "string", "enum": ["pending", "approved", "rejected"], "description": "The user's account status." },
         "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of when the user was created." },

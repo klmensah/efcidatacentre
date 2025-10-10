@@ -1,16 +1,17 @@
+
 'use client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DollarSign, Users } from 'lucide-react';
 import StatCard from '@/components/dashboard/stat-card';
 import Link from 'next/link';
-import { useAppStore } from '@/hooks/use-store';
+import { useUser } from '@/firebase';
 
 export default function DashboardPage() {
-  const { branchName } = useAppStore();
+  const { profile } = useUser();
   
   return (
     <div className="flex flex-col gap-8">
-      <h1 className="text-3xl font-headline font-bold">{branchName || 'Branch'} Dashboard</h1>
+      <h1 className="text-3xl font-headline font-bold">{profile?.branchName || 'Branch'} Dashboard</h1>
       
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <StatCard 

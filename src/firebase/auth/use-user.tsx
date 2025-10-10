@@ -14,6 +14,7 @@ export type UserProfile = {
   email: string | null;
   displayName: string | null;
   photoURL: string | null;
+  branchName?: string;
   role: 'admin' | 'branch';
   status: 'pending' | 'approved' | 'rejected';
   createdAt: any;
@@ -42,12 +43,14 @@ export const useUser = () => {
       getDoc(userRef).then(userDoc => {
         if (!userDoc.exists()) {
             const isAdmin = process.env.NEXT_PUBLIC_ADMIN_EMAIL === firebaseUser.email;
-            
+            const branchName = localStorage.getItem('branchName') || 'Default Branch';
+
             const newUserProfile: UserProfile = {
                 uid: firebaseUser.uid,
                 email: firebaseUser.email,
                 displayName: firebaseUser.displayName,
                 photoURL: firebaseUser.photoURL,
+                branchName: isAdmin ? 'Admin' : branchName,
                 role: isAdmin ? 'admin' : 'branch',
                 status: isAdmin ? 'approved' : 'pending',
                 createdAt: serverTimestamp(),

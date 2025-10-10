@@ -5,8 +5,11 @@ import { useAuth } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
-import { Church } from 'lucide-react';
+import { Church, Home } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
+import { useState } from 'react';
 
 const GoogleIcon = (props: React.SVGProps<SVGSVGElement>) => (
     <svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="24px" height="24px" viewBox="0 0 48 48" {...props}>
@@ -23,8 +26,19 @@ const GoogleIcon = (props: React.SVGProps<SVGSVGElement>) => (
 export default function LoginPage() {
   const auth = useAuth();
   const { toast } = useToast();
+  const [branchName, setBranchName] = useState('');
 
   const handleGoogleSignIn = async () => {
+    if (!branchName) {
+      const adminEmail = process.env.NEXT_PUBLIC_ADMIN_EMAIL;
+      // This is a temporary check to see if the user might be an admin.
+      // A better solution would involve a different sign-in flow for admins.
+      // For now, if no branch is entered, we assume it might be an admin.
+      console.log("Branch name is empty, proceeding for potential admin sign-in.");
+    }
+
+    localStorage.setItem('branchName', branchName);
+
     const provider = new GoogleAuthProvider();
     try {
       await signInWithPopup(auth, provider);
@@ -40,6 +54,9 @@ export default function LoginPage() {
         title: "Sign-in Failed",
         description: error.message || "An unexpected error occurred. Please try again.",
       });
+    } finally {
+        // Clear the branch name from localStorage after sign-in attempt
+        localStorage.removeItem('branchName');
     }
   };
 
@@ -53,7 +70,21 @@ export default function LoginPage() {
           <CardTitle className="text-2xl font-headline">EFCI Data Centre</CardTitle>
           <CardDescription>Sign in to access your dashboard</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className='space-y-4'>
+            <div className="space-y-2">
+                <Label htmlFor="branch-name">Branch Name</Label>
+                <div className="relative">
+                    <Home className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input 
+                        id="branch-name" 
+                        placeholder="e.g., Headquarters"
+                        className="pl-10"
+                        value={branchName}
+                        onChange={(e) => setBranchName(e.target.value)}
+                    />
+                </div>
+                 <p className="text-xs text-muted-foreground">Admin users can leave this field blank.</p>
+            </div>
           <Button onClick={handleGoogleSignIn} className="w-full">
             <GoogleIcon className="mr-2 h-5 w-5" />
             Sign in with Google
@@ -63,4 +94,3 @@ export default function LoginPage() {
     </div>
   );
 }
-

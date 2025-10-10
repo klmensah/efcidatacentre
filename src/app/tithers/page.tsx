@@ -188,7 +188,7 @@ export default function TithersPage() {
                         </TableHeader>
                         <TableBody>
                             {savedTithers.map((tither, index) => (
-                                <TableRow key={tither.id}>
+                                <TableRow key={tither.id} onDoubleClick={() => handleEdit(index)} className="cursor-pointer">
                                     <TableCell>{format(new Date(tither.date), "PPP")}</TableCell>
                                     <TableCell className="font-medium">{tither.name}</TableCell>
                                     <TableCell className="text-right">GH₵{tither.amount.toFixed(2)}</TableCell>

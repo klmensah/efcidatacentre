@@ -211,7 +211,7 @@ export default function MembersPage() {
               </TableHeader>
               <TableBody>
                 {savedMembers.map((member, index) => (
-                  <TableRow key={member.id}>
+                  <TableRow key={member.id} onDoubleClick={() => handleEdit(index)} className="cursor-pointer">
                     <TableCell className="font-medium">{member.membershipNumber}</TableCell>
                     <TableCell>{member.fullName}</TableCell>
                     <TableCell>{member.contactPhone}</TableCell>

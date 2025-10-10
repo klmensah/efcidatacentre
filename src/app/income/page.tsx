@@ -414,7 +414,7 @@ export default function IncomePage() {
                         </TableHeader>
                         <TableBody>
                             {savedRecords.map((record, index) => (
-                                <TableRow key={index}>
+                                <TableRow key={index} onDoubleClick={() => handleEdit(index)} className="cursor-pointer">
                                     <TableCell>{format(record.serviceDate, "PPP")}</TableCell>
                                     <TableCell className="capitalize">{record.serviceType.replace(/_/g, " ")}</TableCell>
                                     <TableCell className="text-right">GH₵{totalIncomeForRecord(record).toFixed(2)}</TableCell>

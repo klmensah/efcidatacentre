@@ -45,7 +45,7 @@ export default function TithersPage() {
 
   const form = useForm<TitherFormValues>({
     resolver: zodResolver(FormSchema),
-    defaultValues,
+    defaultValues: defaultFormValues,
   });
   
   const isEditing = editingTitherIndex !== null;

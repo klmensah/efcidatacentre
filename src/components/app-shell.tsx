@@ -9,9 +9,11 @@ import {
   SidebarInset,
   SidebarProvider,
   SidebarTrigger,
+  SidebarSeparator,
+  SidebarInput,
 } from '@/components/ui/sidebar';
 import { Nav } from './nav';
-import { Church, Briefcase, Shield } from 'lucide-react';
+import { Church, Briefcase, Shield, Home } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAppStore } from '@/hooks/use-store';
 import { Label } from '@/components/ui/label';
@@ -20,7 +22,7 @@ import { Switch } from '@/components/ui/switch';
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setSidebarOpen] = React.useState(true);
   const pathname = usePathname();
-  const { userRole, setUserRole } = useAppStore();
+  const { userRole, setUserRole, branchName, setBranchName } = useAppStore();
 
   React.useEffect(() => {
     const getInitialSidebarState = () => {
@@ -44,6 +46,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </SidebarHeader>
         <SidebarContent>
+          <div className='p-2 flex flex-col gap-2'>
+            <Label htmlFor="branch-name" className='text-xs text-muted-foreground'>Branch Name</Label>
+            <div className='relative'>
+              <Home className='absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground' />
+              <SidebarInput 
+                id="branch-name"
+                className='pl-8'
+                value={branchName}
+                onChange={(e) => setBranchName(e.target.value)}
+              />
+            </div>
+          </div>
+          <SidebarSeparator />
           <Nav />
         </SidebarContent>
         <SidebarFooter>

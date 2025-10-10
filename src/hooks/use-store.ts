@@ -66,6 +66,7 @@ type UserRole = 'admin' | 'branch';
 type AppState = {
   // App state
   userRole: UserRole;
+  branchName: string;
   
   // Data
   tithers: Tither[];
@@ -77,6 +78,7 @@ type AppState = {
 
   // Actions
   setUserRole: (role: UserRole) => void;
+  setBranchName: (name: string) => void;
   addTither: (tither: Tither) => void;
   updateTither: (index: number, tither: Tither) => void;
   addMember: (member: Member) => void;
@@ -97,6 +99,7 @@ export const useAppStore = create<AppState>()(
       immer((set) => ({
         // Initial state
         userRole: 'branch',
+        branchName: 'Headquarters',
         tithers: tithersData,
         members: membersData,
         incomeRecords: [],
@@ -106,6 +109,7 @@ export const useAppStore = create<AppState>()(
         
         // Actions
         setUserRole: (role) => set({ userRole: role }),
+        setBranchName: (name) => set({ branchName: name }),
 
         addTither: (tither) => set(state => { state.tithers.push(tither) }),
         updateTither: (index, tither) => set(state => { state.tithers[index] = tither }),

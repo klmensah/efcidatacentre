@@ -11,9 +11,11 @@ import {
 } from '@/components/ui/sidebar';
 import { Nav } from './nav';
 import { Church } from 'lucide-react';
+import { usePathname } from 'next/navigation';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setSidebarOpen] = React.useState(true);
+  const pathname = usePathname();
 
   React.useEffect(() => {
     const getInitialSidebarState = () => {
@@ -26,7 +28,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
 
   return (
-    <SidebarProvider defaultOpen={isSidebarOpen} onOpenChange={setSidebarOpen}>
+    <SidebarProvider key={pathname} defaultOpen={isSidebarOpen} onOpenChange={setSidebarOpen}>
       <Sidebar collapsible="icon" variant="sidebar" className="border-sidebar-border">
         <SidebarHeader>
           <div className="flex items-center gap-2">

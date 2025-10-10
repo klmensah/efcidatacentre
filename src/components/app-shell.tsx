@@ -11,18 +11,22 @@ import {
   SidebarTrigger,
   SidebarSeparator,
   SidebarInput,
+  SidebarMenuButton
 } from '@/components/ui/sidebar';
 import { Nav } from './nav';
-import { Church, Briefcase, Shield, Home } from 'lucide-react';
+import { Church, Briefcase, Shield, Home, LogOut } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAppStore } from '@/hooks/use-store';
 import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
+import { useAuth } from '@/firebase';
+import { signOut } from 'firebase/auth';
+import { Button } from './ui/button';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setSidebarOpen] = React.useState(true);
   const pathname = usePathname();
   const { userRole, setUserRole, branchName, setBranchName } = useAppStore();
+  const auth = useAuth();
 
   React.useEffect(() => {
     const getInitialSidebarState = () => {
@@ -33,6 +37,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setSidebarOpen(getInitialSidebarState());
   }, []);
 
+  const handleSignOut = async () => {
+    await signOut(auth);
+    // User will be redirected to login page by AuthGuard
+  };
 
   return (
     <SidebarProvider key={pathname} defaultOpen={isSidebarOpen} onOpenChange={setSidebarOpen}>
@@ -62,21 +70,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Nav />
         </SidebarContent>
         <SidebarFooter>
-          <div className="flex items-center gap-3 rounded-lg bg-sidebar-accent p-3 text-sidebar-accent-foreground">
-            {userRole === 'admin' ? <Shield className="h-5 w-5" /> : <Briefcase className="h-5 w-5" />}
-            <div className="flex-1 space-y-1">
-                <Label htmlFor="role-switcher" className="text-sm font-medium">
-                {userRole === 'admin' ? 'Admin View' : 'Branch View'}
-                </Label>
-                <p className="text-xs opacity-70">Toggle user role</p>
-            </div>
-            <Switch
-              id="role-switcher"
-              checked={userRole === 'admin'}
-              onCheckedChange={(checked) => setUserRole(checked ? 'admin' : 'branch')}
-              aria-label="Toggle user role"
-            />
-          </div>
+            <SidebarMenuButton onClick={handleSignOut} tooltip="Sign Out">
+                <LogOut />
+                <span>Sign Out</span>
+            </SidebarMenuButton>
         </SidebarFooter>
       </Sidebar>
       <SidebarInset className="max-w-full overflow-x-hidden p-4 md:p-6">

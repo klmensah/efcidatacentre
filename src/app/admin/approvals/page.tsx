@@ -1,6 +1,6 @@
 
 'use client';
-import { useMemo } from 'react';
+import { useMemoFirebase } from '@/firebase/provider';
 import { useCollection, useFirestore } from '@/firebase';
 import { collection, doc, updateDoc, query, where } from 'firebase/firestore';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -13,36 +13,40 @@ import { useToast } from '@/hooks/use-toast';
 import { type UserProfile } from '@/firebase/auth/use-user';
 import { useUser } from '@/firebase';
 import AccessDenied from '@/components/access-denied';
+import { errorEmitter, FirestorePermissionError } from '@/firebase';
 
 export default function ApprovalsPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const { profile } = useUser();
 
-  const pendingUsersQuery = useMemo(() => {
+  const pendingUsersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(collection(firestore, 'users'), where('status', '==', 'pending'));
   }, [firestore]);
 
   const { data: pendingUsers, isLoading } = useCollection<UserProfile>(pendingUsersQuery);
 
-  const handleUpdateStatus = async (uid: string, status: 'approved' | 'rejected') => {
+  const handleUpdateStatus = (uid: string, status: 'approved' | 'rejected') => {
     if (!firestore) return;
     const userRef = doc(firestore, 'users', uid);
-    try {
-      await updateDoc(userRef, { status: status });
-      toast({
-        title: 'User Updated',
-        description: `User has been ${status}.`,
+    const updateData = { status: status };
+
+    updateDoc(userRef, updateData)
+      .then(() => {
+        toast({
+          title: 'User Updated',
+          description: `User has been ${status}.`,
+        });
+      })
+      .catch((serverError) => {
+        const permissionError = new FirestorePermissionError({
+            path: userRef.path,
+            operation: 'update',
+            requestResourceData: updateData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
       });
-    } catch (error) {
-      console.error('Error updating user status:', error);
-      toast({
-        variant: 'destructive',
-        title: 'Update Failed',
-        description: 'Could not update user status.',
-      });
-    }
   };
   
   if (profile?.role !== 'admin') {

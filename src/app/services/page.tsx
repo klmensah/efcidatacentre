@@ -1,20 +1,270 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Wrench } from 'lucide-react';
+'use client';
+import { useState, useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { format } from "date-fns"
+import { Calendar as CalendarIcon, Pencil, X } from "lucide-react"
+
+import { cn } from "@/lib/utils"
+import { Button } from '@/components/ui/button';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useToast } from '@/hooks/use-toast';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useAppStore } from '@/hooks/use-store';
+
+const FormSchema = z.object({
+  serviceDate: z.date({ required_error: "A service date is required." }),
+  serviceType: z.enum(['sunday_service', 'teaching_service', 'prayer_service', 'all_night_miracle_service', 'convention']),
+  branch: z.string().min(2, 'Branch name is required.'),
+  preacher: z.string().min(2, 'Preacher name is required.'),
+  attendance: z.object({
+    male: z.coerce.number().min(0),
+    female: z.coerce.number().min(0),
+    children: z.coerce.number().min(0),
+    firstTimers: z.coerce.number().min(0),
+    salvationDecisions: z.coerce.number().min(0),
+    total: z.coerce.number().min(0),
+  }),
+  sermon: z.object({
+    title: z.string().min(3, 'Sermon title is required.'),
+    anchorScripture: z.string().min(3, 'Anchor scripture is required.'),
+    summary: z.string().min(10, 'Summary is required.'),
+  }),
+  remarks: z.string().optional(),
+});
+
+type ServiceRecord = z.infer<typeof FormSchema>;
+
+const defaultFormValues: Partial<ServiceRecord> = {
+    branch: '',
+    preacher: '',
+    attendance: {
+        male: 0,
+        female: 0,
+        children: 0,
+        firstTimers: 0,
+        salvationDecisions: 0,
+        total: 0,
+    },
+    sermon: {
+        title: '',
+        anchorScripture: '',
+        summary: '',
+    },
+    remarks: '',
+};
 
 export default function ServicesPage() {
+  const { toast } = useToast();
+  const { serviceRecords, addServiceRecord, updateServiceRecord } = useAppStore();
+  const [editingRecordIndex, setEditingRecordIndex] = useState<number | null>(null);
+  const [isDatePickerOpen, setDatePickerOpen] = useState(false);
+  
+  const form = useForm<z.infer<typeof FormSchema>>({
+    resolver: zodResolver(FormSchema),
+    defaultValues: defaultFormValues,
+  });
+
+  const isEditing = editingRecordIndex !== null;
+
+  const male = form.watch("attendance.male");
+  const female = form.watch("attendance.female");
+  const children = form.watch("attendance.children");
+
+  useEffect(() => {
+    const total = (male || 0) + (female || 0) + (children || 0);
+    form.setValue('attendance.total', total);
+  }, [male, female, children, form]);
+
+
+  function handleEdit(index: number) {
+    const recordToEdit = serviceRecords[index];
+    setEditingRecordIndex(index);
+    form.reset(recordToEdit);
+  }
+
+  function handleCancelEdit() {
+    setEditingRecordIndex(null);
+    form.reset(defaultFormValues as any);
+  }
+
+  function onSubmit(data: z.infer<typeof FormSchema>) {
+    if (isEditing) {
+        updateServiceRecord(editingRecordIndex, data);
+        toast({
+            title: "Record Updated",
+            description: `Service log for ${format(data.serviceDate, "PPP")} has been updated.`
+        });
+        handleCancelEdit();
+    } else {
+        addServiceRecord(data);
+        toast({
+          title: "Service Logged",
+          description: `Service for ${format(data.serviceDate, "PPP")} has been successfully logged.`,
+        });
+        form.reset(defaultFormValues as any);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-8">
-      <h1 className="text-3xl font-headline font-bold">Service Data Entry</h1>
-      <Card className="flex-1">
-        <CardHeader></CardHeader>
-        <CardContent className="flex flex-col items-center justify-center text-center gap-4 min-h-[400px]">
-            <div className="p-4 bg-muted rounded-full">
-                <Wrench className="h-12 w-12 text-muted-foreground" />
-            </div>
-            <CardTitle className="font-headline">Under Construction</CardTitle>
-            <p className="text-muted-foreground max-w-md">This page is currently being developed. Please check back later for the full service data entry form.</p>
-        </CardContent>
-      </Card>
+        <h1 className="text-3xl font-headline font-bold">Service Data Logging</h1>
+        <Card className="flex-1">
+            <CardHeader>
+                <CardTitle className="font-headline">{isEditing ? 'Edit Service Log' : 'Log New Service'}</CardTitle>
+                <CardDescription>{isEditing ? 'Modify the details of the service log.' : 'Enter details for a church service.'}</CardDescription>
+            </CardHeader>
+            <CardContent>
+            <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                    <div className="grid lg:grid-cols-3 gap-6">
+                        {/* Column 1: Service Details */}
+                        <div className="space-y-6">
+                            <Card>
+                                <CardHeader><CardTitle className='font-headline text-lg'>Service Details</CardTitle></CardHeader>
+                                <CardContent className='space-y-4'>
+                                    <FormField control={form.control} name="serviceDate" render={({ field }) => (
+                                        <FormItem className="flex flex-col"><FormLabel>Service Date</FormLabel><Popover open={isDatePickerOpen} onOpenChange={setDatePickerOpen}><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
+                                            {field.value ? (format(field.value, "PPP")) : (<span>Pick a date</span>)}
+                                            <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                            </Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={(date) => { field.onChange(date); setDatePickerOpen(false); }} disabled={(date) => date > new Date() || date < new Date("1900-01-01")} initialFocus /></PopoverContent></Popover><FormMessage /></FormItem>
+                                    )} />
+                                    <FormField control={form.control} name="serviceType" render={({ field }) => (
+                                        <FormItem><FormLabel>Service Type</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select a service type" /></SelectTrigger></FormControl><SelectContent>
+                                            <SelectItem value="sunday_service">Sunday Service</SelectItem>
+                                            <SelectItem value="teaching_service">Teaching Service</SelectItem>
+                                            <SelectItem value="prayer_service">Prayer Service</SelectItem>
+                                            <SelectItem value="all_night_miracle_service">All-night/Miracle Service</SelectItem>
+                                            <SelectItem value="convention">Convention</SelectItem>
+                                        </SelectContent></Select><FormMessage /></FormItem>
+                                    )} />
+                                    <FormField control={form.control} name="branch" render={({ field }) => (
+                                        <FormItem><FormLabel>Branch</FormLabel><FormControl><Input placeholder="e.g., Headquarters" {...field} /></FormControl><FormMessage /></FormItem>
+                                    )} />
+                                    <FormField control={form.control} name="preacher" render={({ field }) => (
+                                        <FormItem><FormLabel>Preacher</FormLabel><FormControl><Input placeholder="e.g., Rev. John Doe" {...field} /></FormControl><FormMessage /></FormItem>
+                                    )} />
+                                </CardContent>
+                            </Card>
+                        </div>
+                        {/* Column 2: Attendance */}
+                        <div className="space-y-6">
+                           <Card>
+                                <CardHeader><CardTitle className='font-headline text-lg'>Attendance</CardTitle></CardHeader>
+                                <CardContent className='space-y-4'>
+                                    <div className='grid grid-cols-2 gap-4'>
+                                        <FormField control={form.control} name="attendance.male" render={({ field }) => (
+                                            <FormItem><FormLabel>Male</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                                        )} />
+                                        <FormField control={form.control} name="attendance.female" render={({ field }) => (
+                                            <FormItem><FormLabel>Female</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                                        )} />
+                                        <FormField control={form.control} name="attendance.children" render={({ field }) => (
+                                            <FormItem><FormLabel>Children</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                                        )} />
+                                        <FormField control={form.control} name="attendance.total" render={({ field }) => (
+                                            <FormItem><FormLabel>Total Attendance</FormLabel><FormControl><Input type="number" {...field} readOnly className="font-bold" /></FormControl><FormMessage /></FormItem>
+                                        )} />
+                                        <FormField control={form.control} name="attendance.firstTimers" render={({ field }) => (
+                                            <FormItem className="col-span-2"><FormLabel>First Timers</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                                        )} />
+                                        <FormField control={form.control} name="attendance.salvationDecisions" render={({ field }) => (
+                                            <FormItem className="col-span-2"><FormLabel>Salvation Decisions & Rededications</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                                        )} />
+                                    </div>
+                                </CardContent>
+                           </Card>
+                        </div>
+                        {/* Column 3: Sermon & Remarks */}
+                        <div className="space-y-6">
+                           <Card>
+                                <CardHeader><CardTitle className='font-headline text-lg'>Sermon</CardTitle></CardHeader>
+                                <CardContent className='space-y-4'>
+                                     <FormField control={form.control} name="sermon.title" render={({ field }) => (
+                                        <FormItem><FormLabel>Title</FormLabel><FormControl><Input placeholder="Title of the sermon" {...field} /></FormControl><FormMessage /></FormItem>
+                                    )} />
+                                    <FormField control={form.control} name="sermon.anchorScripture" render={({ field }) => (
+                                        <FormItem><FormLabel>Anchor Scripture</FormLabel><FormControl><Input placeholder="e.g., John 3:16" {...field} /></FormControl><FormMessage /></FormItem>
+                                    )} />
+                                    <FormField control={form.control} name="sermon.summary" render={({ field }) => (
+                                        <FormItem><FormLabel>Brief Summary</FormLabel><FormControl><Textarea placeholder="Provide a brief summary of the sermon..." {...field} /></FormControl><FormMessage /></FormItem>
+                                    )} />
+                                </CardContent>
+                           </Card>
+                            <FormField control={form.control} name="remarks" render={({ field }) => (
+                                <FormItem><FormLabel>Remarks / Challenges</FormLabel><FormControl><Textarea placeholder="Any challenges or remarks..." {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                        </div>
+                    </div>
+                    <div className="flex justify-end gap-2">
+                        {isEditing && (
+                            <Button type="button" variant="outline" onClick={handleCancelEdit}>
+                                <X className="mr-2 h-4 w-4" />
+                                Cancel Edit
+                            </Button>
+                        )}
+                        <Button type="submit">{isEditing ? 'Update Log' : 'Save Service Log'}</Button>
+                    </div>
+                </form>
+            </Form>
+            </CardContent>
+        </Card>
+
+        {serviceRecords.length > 0 && (
+            <Card>
+                <CardHeader>
+                    <CardTitle className="font-headline">Saved Service Logs</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Service Date</TableHead>
+                                <TableHead>Service Type</TableHead>
+                                <TableHead>Preacher</TableHead>
+                                <TableHead className="text-right">Total Attendance</TableHead>
+                                <TableHead className='text-right'>Actions</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {serviceRecords.map((record, index) => (
+                                <TableRow key={index} onDoubleClick={() => handleEdit(index)} className="cursor-pointer">
+                                    <TableCell>{format(record.serviceDate, "PPP")}</TableCell>
+                                    <TableCell className="capitalize">{record.serviceType.replace(/_/g, " ")}</TableCell>
+                                    <TableCell className="font-medium">{record.preacher}</TableCell>
+                                    <TableCell className="text-right">{record.attendance.total}</TableCell>
+                                    <TableCell className="text-right">
+                                        <Button variant="ghost" size="icon" onClick={() => handleEdit(index)}>
+                                            <Pencil className="h-4 w-4" />
+                                        </Button>
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+        )}
     </div>
   );
 }

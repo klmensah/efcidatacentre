@@ -1,4 +1,3 @@
-
 'use client';
 import { create } from 'zustand';
 import { tithersData, membersData } from '@/lib/mock-data';
@@ -41,6 +40,27 @@ type ExpenditureRecord = {
     remarks?: string;
 };
 
+type ServiceRecord = {
+    serviceDate: Date;
+    serviceType: 'sunday_service' | 'teaching_service' | 'prayer_service' | 'all_night_miracle_service' | 'convention';
+    branch: string;
+    preacher: string;
+    attendance: {
+        male: number;
+        female: number;
+        children: number;
+        firstTimers: number;
+        salvationDecisions: number;
+        total: number;
+    };
+    sermon: {
+        title: string;
+        anchorScripture: string;
+        summary: string;
+    };
+    remarks?: string;
+};
+
 type AppState = {
   // Data
   tithers: Tither[];
@@ -48,6 +68,7 @@ type AppState = {
   incomeRecords: IncomeRecord[];
   contributionRecords: ContributionRecord[];
   expenditureRecords: ExpenditureRecord[];
+  serviceRecords: ServiceRecord[];
 
   // Actions
   addTither: (tither: Tither) => void;
@@ -60,6 +81,8 @@ type AppState = {
   updateContributionRecord: (index: number, record: ContributionRecord) => void;
   addExpenditureRecord: (record: ExpenditureRecord) => void;
   updateExpenditureRecord: (index: number, record: ExpenditureRecord) => void;
+  addServiceRecord: (record: ServiceRecord) => void;
+  updateServiceRecord: (index: number, record: ServiceRecord) => void;
 };
 
 export const useAppStore = create<AppState>()(
@@ -72,6 +95,7 @@ export const useAppStore = create<AppState>()(
         incomeRecords: [],
         contributionRecords: [],
         expenditureRecords: [],
+        serviceRecords: [],
         
         // Actions
         addTither: (tither) => set(state => { state.tithers.push(tither) }),
@@ -88,6 +112,9 @@ export const useAppStore = create<AppState>()(
         
         addExpenditureRecord: (record) => set(state => { state.expenditureRecords.push(record) }),
         updateExpenditureRecord: (index, record) => set(state => { state.expenditureRecords[index] = record }),
+        
+        addServiceRecord: (record) => set(state => { state.serviceRecords.push(record) }),
+        updateServiceRecord: (index, record) => set(state => { state.serviceRecords[index] = record }),
 
       })),
       {

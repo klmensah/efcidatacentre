@@ -2,7 +2,6 @@
 
 import {
   ArrowLeftRight,
-  BookOpenText,
   BookUser,
   CalendarCheck,
   FileText,
@@ -21,8 +20,7 @@ import { usePathname } from 'next/navigation';
 
 const navItems = [
   { href: '/', label: 'Dashboard', icon: <LayoutDashboard /> },
-  { href: '/services', label: 'Service Data', icon: <CalendarCheck /> },
-  { href: '/sermons', label: 'Sermon Logging', icon: <BookOpenText /> },
+  { href: '/services', label: 'Service Logging', icon: <CalendarCheck /> },
   { href: '/income', label: 'Income', icon: <DollarSign /> },
   { href: '/expenditures', label: 'Expenditures', icon: <ArrowLeftRight /> },
   { href: '/contributions', label: 'Monthly Contributions', icon: <Landmark /> },

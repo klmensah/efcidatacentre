@@ -1,184 +1,164 @@
 /**
  * @file Firestore Security Rules
- * @description This ruleset enforces a strict user-ownership model for user profiles and a branch-scoping model for branch-related data.
+ * @description This ruleset enforces a strict user-ownership model for user profiles and branch-specific data.
  *
  * Data Structure:
- * - /users/{userId}: Stores individual user profiles. Only the authenticated user can read/write their own profile.
- * - /branches/{branchId}: Stores branch information.
- * - /branches/{branchId}/...:  Subcollections under each branch (service_data, sermons, expenditures, etc.). Data in these collections are scoped to a specific branch.
+ * - /users/{userId}: Stores individual user profiles. Access is restricted to the owning user.
+ * - /branches/{branchId}: Stores branch information. Access is not explicitly defined and defaults to restricted.
+ * - /branches/{branchId}/...: Stores branch-specific data (service data, sermons, expenditures, etc.). Access is not explicitly defined and defaults to restricted.
  *
  * Key Security Decisions:
- * - User listing is explicitly denied to protect user privacy.
- * - All writes to branch-scoped data require the user to be authenticated.
- * - The rules do not enforce any data validation beyond authorization, allowing for rapid prototyping.
- *
- * Denormalization for Authorization:
- *  - The `UserProfile` includes a `uid` field that must match the document ID (`userId`) to enforce ownership.
+ * - User listing is explicitly denied to prevent unauthorized access to user data.
+ * - Branch-specific data access is currently restricted. Further rules need to be defined based on role requirements.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Enforces strict ownership for user profiles. Only the authenticated user can read or write their own profile.
+     * @description Controls access to user profile documents.
      * @path /users/{userId}
-     * @allow (get, create, update, delete) if the authenticated user's UID matches the 'userId' path segment.
-     * @deny (get, create, update, delete) if the authenticated user is not signed in or if the UID does not match the 'userId' path segment.
-     * @principle Enforces document ownership for all operations on user profiles.
+     * @allow (create) - Authenticated user can create their own profile if the userId matches their auth UID.
+     * @allow (get, update, delete) - Authenticated user can access and modify their own profile.
+     * @deny (create) - User cannot create a profile for another user.
+     * @deny (get, update, delete) - User cannot access or modify another user's profile.
+     * @principle Enforces document ownership for writes.
      */
     match /users/{userId} {
-      // Verifies that the user is signed in.
+      // Check if the user is signed in
       function isSignedIn() {
         return request.auth != null;
       }
 
-      // Verify that the userId is the same as the authenticated user's UID.
+      // Check if the requested user id matches the authenticated user id
       function isOwner(userId) {
-        return isSignedIn() && request.auth.uid == userId;
+        return request.auth.uid == userId;
       }
 
-      // Verify that the userId matches the existing resource.
+      // Check if the user is the owner and the document exists
       function isExistingOwner(userId) {
         return isOwner(userId) && resource != null;
       }
 
+      // Allow the user to read their own profile
       allow get: if isOwner(userId);
-      // CRITICAL: The `resource` and `request.resource` variables are **NOT** available for `list` operations and MUST NOT be used.
+
+      // Do not allow listing of all users
       allow list: if false;
 
-      // Self-creation: allow create if the authenticated user's UID matches the document ID.
-      allow create: if isOwner(userId) && request.resource.data.uid == userId;
+      // Allow the user to create their own profile, with validation
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.uid == userId;
 
-      // On Update: You SHOULD enforce that the ownership field is **immutable** (e.g., `request.resource.data.id == resource.data.id`).
+      // Allow the user to update their own profile, enforcing uid immutability
       allow update: if isExistingOwner(userId) && request.resource.data.uid == resource.data.uid;
 
+      // Allow the user to delete their own profile
       allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Manages access to branch documents. Currently, only authenticated access is enforced.
+     * @description Controls access to branch documents.
      * @path /branches/{branchId}
-     * @allow (get, list) Public read access to branch information.
-     * @allow (create, update, delete) Restricted writes to authenticated users.
-     * @deny (create, update, delete) if the user is not authenticated.
-     * @principle Authenticated access to branch management.
+     * @allow (none) - No specific access is granted; defaults to denial.
+     * @deny (all) - All operations are denied by default.
+     * @principle Restricts access to branches until specific roles or conditions are defined.
      */
     match /branches/{branchId} {
-      // Verifies that the user is signed in.
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      allow get, list: if true;
-      allow create, update, delete: if isSignedIn();
+      allow get: if false;
+      allow list: if false;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
     }
 
     /**
-     * @description Manages access to service data under a branch.
+     * @description Controls access to service data within a branch.
      * @path /branches/{branchId}/service_data/{serviceDataId}
-     * @allow (get, list) Public read access to service data.
-     * @allow (create, update, delete) Restricted writes to authenticated users.
-     * @deny (create, update, delete) if the user is not authenticated.
-     * @principle Authenticated access to branch service data.
+     * @allow (none) - No specific access is granted; defaults to denial.
+     * @deny (all) - All operations are denied by default.
+     * @principle Restricts access to service data until specific roles or conditions are defined.
      */
     match /branches/{branchId}/service_data/{serviceDataId} {
-      // Verifies that the user is signed in.
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      allow get, list: if true;
-      allow create, update, delete: if isSignedIn();
+      allow get: if false;
+      allow list: if false;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
     }
 
-    /**
-     * @description Manages access to sermon logs under a branch.
+        /**
+     * @description Controls access to sermons within a branch.
      * @path /branches/{branchId}/sermons/{sermonId}
-     * @allow (get, list) Public read access to sermon logs.
-     * @allow (create, update, delete) Restricted writes to authenticated users.
-     * @deny (create, update, delete) if the user is not authenticated.
-     * @principle Authenticated access to branch sermon data.
+     * @allow (none) - No specific access is granted; defaults to denial.
+     * @deny (all) - All operations are denied by default.
+     * @principle Restricts access to sermons until specific roles or conditions are defined.
      */
     match /branches/{branchId}/sermons/{sermonId} {
-      // Verifies that the user is signed in.
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      allow get, list: if true;
-      allow create, update, delete: if isSignedIn();
+      allow get: if false;
+      allow list: if false;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
     }
 
     /**
-     * @description Manages access to expenditure logs under a branch.
+     * @description Controls access to expenditures within a branch.
      * @path /branches/{branchId}/expenditures/{expenditureId}
-     * @allow (get, list) Public read access to expenditure logs.
-     * @allow (create, update, delete) Restricted writes to authenticated users.
-     * @deny (create, update, delete) if the user is not authenticated.
-     * @principle Authenticated access to branch expenditure data.
+     * @allow (none) - No specific access is granted; defaults to denial.
+     * @deny (all) - All operations are denied by default.
+     * @principle Restricts access to expenditures until specific roles or conditions are defined.
      */
     match /branches/{branchId}/expenditures/{expenditureId} {
-      // Verifies that the user is signed in.
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      allow get, list: if true;
-      allow create, update, delete: if isSignedIn();
+      allow get: if false;
+      allow list: if false;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
     }
 
     /**
-     * @description Manages access to monthly contribution summaries under a branch.
+     * @description Controls access to monthly contributions within a branch.
      * @path /branches/{branchId}/monthly_contributions/{contributionId}
-     * @allow (get, list) Public read access to monthly contribution summaries.
-     * @allow (create, update, delete) Restricted writes to authenticated users.
-     * @deny (create, update, delete) if the user is not authenticated.
-     * @principle Authenticated access to branch contribution data.
+     * @allow (none) - No specific access is granted; defaults to denial.
+     * @deny (all) - All operations are denied by default.
+     * @principle Restricts access to monthly contributions until specific roles or conditions are defined.
      */
     match /branches/{branchId}/monthly_contributions/{contributionId} {
-      // Verifies that the user is signed in.
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      allow get, list: if true;
-      allow create, update, delete: if isSignedIn();
+      allow get: if false;
+      allow list: if false;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
     }
 
     /**
-     * @description Manages access to tither information under a branch.
+     * @description Controls access to tithers within a branch.
      * @path /branches/{branchId}/tithers/{titherId}
-     * @allow (get, list) Public read access to tither information.
-     * @allow (create, update, delete) Restricted writes to authenticated users.
-     * @deny (create, update, delete) if the user is not authenticated.
-     * @principle Authenticated access to branch tither data.
+     * @allow (none) - No specific access is granted; defaults to denial.
+     * @deny (all) - All operations are denied by default.
+     * @principle Restricts access to tithers until specific roles or conditions are defined.
      */
     match /branches/{branchId}/tithers/{titherId} {
-      // Verifies that the user is signed in.
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      allow get, list: if true;
-      allow create, update, delete: if isSignedIn();
+      allow get: if false;
+      allow list: if false;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
     }
 
     /**
-     * @description Manages access to member directory information under a branch.
+     * @description Controls access to members within a branch.
      * @path /branches/{branchId}/members/{memberId}
-     * @allow (get, list) Public read access to member directory information.
-     * @allow (create, update, delete) Restricted writes to authenticated users.
-     * @deny (create, update, delete) if the user is not authenticated.
-     * @principle Authenticated access to branch member data.
+     * @allow (none) - No specific access is granted; defaults to denial.
+     * @deny (all) - All operations are denied by default.
+     * @principle Restricts access to members until specific roles or conditions are defined.
      */
     match /branches/{branchId}/members/{memberId} {
-      // Verifies that the user is signed in.
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      allow get, list: if true;
-      allow create, update, delete: if isSignedIn();
+      allow get: if false;
+      allow list: if false;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
     }
   }
 }

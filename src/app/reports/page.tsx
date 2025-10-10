@@ -29,7 +29,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 
 const FormSchema = z.object({
-  reportType: z.enum(['income', 'attendance', 'expenditures', 'contributions', 'members']),
+  reportType: z.enum(['income_summary', 'expenditure_summary', 'income_vs_expenditure', 'tithers', 'monthly_contributions']),
   startDate: z.date({
     required_error: "A start date is required.",
   }),
@@ -53,7 +53,7 @@ export default function ReportsPage() {
     setIsGenerated(true);
     toast({
       title: "Report Generated",
-      description: `Your ${data.reportType} report from ${format(data.startDate, "PPP")} to ${format(data.endDate, "PPP")} is ready.`,
+      description: `Your report from ${format(data.startDate, "PPP")} to ${format(data.endDate, "PPP")} is ready.`,
     });
   }
 
@@ -67,7 +67,7 @@ export default function ReportsPage() {
         <CardContent>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <div className="grid md:grid-cols-3 gap-4">
+              <div className="grid md:grid-cols-3 gap-6 items-end">
                 <FormField
                   control={form.control}
                   name="reportType"
@@ -81,11 +81,11 @@ export default function ReportsPage() {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="income">Income</SelectItem>
-                          <SelectItem value="attendance">Attendance</SelectItem>
-                          <SelectItem value="expenditures">Expenditures</SelectItem>
-                          <SelectItem value="contributions">Contributions</SelectItem>
-                          <SelectItem value="members">Members</SelectItem>
+                          <SelectItem value="income_summary">Income Summary</SelectItem>
+                          <SelectItem value="expenditure_summary">Expenditure Summary</SelectItem>
+                          <SelectItem value="income_vs_expenditure">Income vs Expenditure</SelectItem>
+                          <SelectItem value="tithers">Tithers Report</SelectItem>
+                          <SelectItem value="monthly_contributions">Monthly Contributions</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />

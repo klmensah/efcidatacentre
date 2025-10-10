@@ -154,6 +154,13 @@ export default function ContributionsPage() {
                                             fromYear={2020}
                                             toYear={new Date().getFullYear()}
                                             disabled={(date) => date > new Date()}
+                                            defaultMonth={field.value}
+                                            onMonthChange={field.onChange}
+                                            classNames={{
+                                                day: 'hidden',
+                                                month: 'flex flex-col space-y-4',
+                                                caption_label: 'text-sm font-medium',
+                                            }}
                                         />
                                     </PopoverContent>
                                 </Popover>

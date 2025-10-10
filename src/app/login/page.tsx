@@ -48,6 +48,12 @@ export default function LoginPage() {
       });
       // The AuthGuard will handle redirection
     } catch (error: any) {
+      // Don't show an error toast if the user simply closes the popup
+      if (error.code === 'auth/cancelled-popup-request') {
+        console.log('Sign-in cancelled by user.');
+        return;
+      }
+
       console.error("Sign-in error", error);
       toast({
         variant: "destructive",

@@ -28,7 +28,7 @@ import { useAppStore } from '@/hooks/use-store';
 import { subMonths, getMonth, getYear } from 'date-fns';
 
 const FormSchema = z.object({
-  reportType: z.enum(['income', 'attendance', 'expenditures']),
+  reportType: z.enum(['income_summary', 'expenditure_summary', 'income_vs_expenditure', 'tithers', 'monthly_contributions', 'attendance']),
 });
 
 export default function DataAnalysisClient() {
@@ -54,44 +54,48 @@ export default function DataAnalysisClient() {
 
     let reportData = '';
     let previousReportData = '';
+    let analysisType: AnalyzeDataAnomaliesInput['reportType'] | null = null;
+
 
     try {
         switch (data.reportType) {
-            case 'income': {
+            case 'income_summary': 
+                analysisType = 'income';
                 const currentMonthIncome = incomeRecords.filter(r => getMonth(new Date(r.serviceDate)) === currentMonth && getYear(new Date(r.serviceDate)) === currentYear);
                 const prevMonthIncome = incomeRecords.filter(r => getMonth(new Date(r.serviceDate)) === prevMonth && getYear(new Date(r.serviceDate)) === prevYear);
                 reportData = JSON.stringify(currentMonthIncome);
                 previousReportData = JSON.stringify(prevMonthIncome);
                 break;
-            }
-            case 'attendance': {
+            
+            case 'attendance': 
+                analysisType = 'attendance';
                 const currentMonthAttendance = serviceRecords.filter(r => getMonth(new Date(r.serviceDate)) === currentMonth && getYear(new Date(r.serviceDate)) === currentYear).map(r => r.attendance);
                 const prevMonthAttendance = serviceRecords.filter(r => getMonth(new Date(r.serviceDate)) === prevMonth && getYear(new Date(r.serviceDate)) === prevYear).map(r => r.attendance);
                 reportData = JSON.stringify(currentMonthAttendance);
                 previousReportData = JSON.stringify(prevMonthAttendance);
                 break;
-            }
-            case 'expenditures': {
+            
+            case 'expenditure_summary': 
+                analysisType = 'expenditures';
                 const currentMonthExpenditures = expenditureRecords.filter(r => getMonth(new Date(r.paymentDate)) === currentMonth && getYear(new Date(r.paymentDate)) === currentYear);
                 const prevMonthExpenditures = expenditureRecords.filter(r => getMonth(new Date(r.paymentDate)) === prevMonth && getYear(new Date(r.paymentDate)) === prevYear);
                 reportData = JSON.stringify(currentMonthExpenditures);
                 previousReportData = JSON.stringify(prevMonthExpenditures);
                 break;
-            }
         }
         
-        if (!reportData || reportData === '[]') {
+        if (!reportData || reportData === '[]' || !analysisType) {
             toast({
                 variant: 'destructive',
                 title: 'Not Enough Data',
-                description: `There is no data for the current month for the selected report type.`,
+                description: `There is no data for the current month for the selected report type, or analysis is not supported for this type.`,
             });
             setIsLoading(false);
             return;
         }
 
         const analysisInput: AnalyzeDataAnomaliesInput = {
-            reportType: data.reportType,
+            reportType: analysisType,
             reportData,
             previousReportData,
         };
@@ -131,9 +135,12 @@ export default function DataAnalysisClient() {
                     </SelectTrigger>
                   </FormControl>
                   <SelectContent>
-                    <SelectItem value="income">Income</SelectItem>
+                    <SelectItem value="income_summary">Income Summary</SelectItem>
+                    <SelectItem value="expenditure_summary">Expenditure Summary</SelectItem>
                     <SelectItem value="attendance">Attendance</SelectItem>
-                    <SelectItem value="expenditures">Expenditures</SelectItem>
+                    <SelectItem value="income_vs_expenditure" disabled>Income vs Expenditure (AI not available)</SelectItem>
+                    <SelectItem value="tithers" disabled>Tithers Report (AI not available)</SelectItem>
+                    <SelectItem value="monthly_contributions" disabled>Monthly Contributions (AI not available)</SelectItem>
                   </SelectContent>
                 </Select>
                 <FormMessage />

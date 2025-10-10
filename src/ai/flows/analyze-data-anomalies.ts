@@ -37,14 +37,14 @@ const prompt = ai.definePrompt({
 You will receive a data report of type {{{reportType}}} in the following format:
 
 Report Data:
-{{reportData}}
+{{{reportData}}}
 
-{% if previousReportData %}
+{{#if previousReportData}}
 You also have access to the previous report data for comparison:
 
 Previous Report Data:
-{{previousReportData}}
-{% endif %}
+{{{previousReportData}}}
+{{/if}}
 
 Identify any anomalies in the report and suggest possible reasons or actions related to these anomalies.
 Anomalies can be unexpected increases or decreases in values, inconsistencies, or deviations from expected patterns.

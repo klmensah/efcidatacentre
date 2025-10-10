@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from "date-fns"
-import { Calendar as CalendarIcon, UserCheck } from "lucide-react"
+import { Calendar as CalendarIcon, UserCheck, Pencil, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from '@/components/ui/button';
@@ -48,27 +48,31 @@ const FormSchema = z.object({
 
 type IncomeRecord = z.infer<typeof FormSchema>;
 
+const defaultFormValues = {
+    paymentReference: "",
+    firstOffering: 0,
+    secondOffering: 0,
+    childrenOffering: 0,
+    tithes: 0,
+    covenantOffering: 0,
+    thanksgivingOffering: 0,
+    specialDonations: 0,
+};
+
 export default function IncomePage() {
   const { toast } = useToast();
   const [loadedTithers, setLoadedTithers] = useState<Tither[]>([]);
   const [showTithers, setShowTithers] = useState(false);
   const [savedRecords, setSavedRecords] = useState<IncomeRecord[]>([]);
+  const [editingRecordIndex, setEditingRecordIndex] = useState<number | null>(null);
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
-    defaultValues: {
-        paymentReference: "",
-        firstOffering: 0,
-        secondOffering: 0,
-        childrenOffering: 0,
-        tithes: 0,
-        covenantOffering: 0,
-        thanksgivingOffering: 0,
-        specialDonations: 0,
-    }
+    defaultValues: defaultFormValues,
   });
 
   const serviceDate = form.watch("serviceDate");
+  const isEditing = editingRecordIndex !== null;
 
   function handleLoadTithers() {
     if (!serviceDate) {
@@ -106,26 +110,41 @@ export default function IncomePage() {
     });
   }
 
-  function onSubmit(data: z.infer<typeof FormSchema>) {
-    const totalIncome = data.firstOffering + data.secondOffering + data.childrenOffering + data.tithes + data.covenantOffering + data.thanksgivingOffering + data.specialDonations;
-    setSavedRecords(prevRecords => [...prevRecords, {...data, totalIncome} as any]);
-    
-    toast({
-      title: "Income Recorded",
-      description: `Income for ${format(data.serviceDate, "PPP")} has been successfully recorded.`,
-    });
-    form.reset({
-        paymentReference: "",
-        firstOffering: 0,
-        secondOffering: 0,
-        childrenOffering: 0,
-        tithes: 0,
-        covenantOffering: 0,
-        thanksgivingOffering: 0,
-        specialDonations: 0,
-    });
+  function handleEdit(index: number) {
+    const recordToEdit = savedRecords[index];
+    setEditingRecordIndex(index);
+    form.reset(recordToEdit);
     setShowTithers(false);
     setLoadedTithers([]);
+  }
+
+  function handleCancelEdit() {
+    setEditingRecordIndex(null);
+    form.reset(defaultFormValues as any);
+    setShowTithers(false);
+    setLoadedTithers([]);
+  }
+
+  function onSubmit(data: z.infer<typeof FormSchema>) {
+    if (isEditing) {
+        const updatedRecords = [...savedRecords];
+        updatedRecords[editingRecordIndex] = data;
+        setSavedRecords(updatedRecords);
+        toast({
+            title: "Record Updated",
+            description: `Income for ${format(data.serviceDate, "PPP")} has been updated.`
+        });
+        handleCancelEdit();
+    } else {
+        setSavedRecords(prevRecords => [...prevRecords, data]);
+        toast({
+          title: "Income Recorded",
+          description: `Income for ${format(data.serviceDate, "PPP")} has been successfully recorded.`,
+        });
+        form.reset(defaultFormValues as any);
+        setShowTithers(false);
+        setLoadedTithers([]);
+    }
   }
   
   const totalIncomeForRecord = (record: IncomeRecord) => {
@@ -137,8 +156,8 @@ export default function IncomePage() {
       <h1 className="text-3xl font-headline font-bold">Income Tracking</h1>
       <Card className="flex-1">
         <CardHeader>
-            <CardTitle className="font-headline">Log New Income</CardTitle>
-            <CardDescription>Enter the details of the income received from a service or event.</CardDescription>
+            <CardTitle className="font-headline">{isEditing ? 'Edit Income Record' : 'Log New Income'}</CardTitle>
+            <CardDescription>{isEditing ? 'Modify the details of the existing income record.' : 'Enter the details of the income received from a service or event.'}</CardDescription>
         </CardHeader>
         <CardContent>
           <Form {...form}>
@@ -197,7 +216,7 @@ export default function IncomePage() {
                                     render={({ field }) => (
                                         <FormItem>
                                         <FormLabel>Service Type</FormLabel>
-                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                        <Select onValueChange={field.onChange} value={field.value}>
                                             <FormControl>
                                             <SelectTrigger>
                                                 <SelectValue placeholder="Select a service type" />
@@ -300,7 +319,7 @@ export default function IncomePage() {
                                     render={({ field }) => (
                                         <FormItem>
                                         <FormLabel>Payment Method</FormLabel>
-                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                        <Select onValueChange={field.onChange} value={field.value}>
                                             <FormControl>
                                             <SelectTrigger>
                                                 <SelectValue placeholder="Select a payment method" />
@@ -327,7 +346,7 @@ export default function IncomePage() {
                                 <CardTitle className='font-headline text-lg'>Tither Information</CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-4">
-                                <Button type="button" variant="outline" className="w-full" onClick={handleLoadTithers}>
+                                <Button type="button" variant="outline" className="w-full" onClick={handleLoadTithers} disabled={isEditing}>
                                     <UserCheck className="mr-2 h-4 w-4"/>
                                     Load Tithers
                                 </Button>
@@ -355,8 +374,14 @@ export default function IncomePage() {
                         </Card>
                     </div>
                 </div>
-                <div className="flex justify-end">
-                    <Button type="submit">Save Income Record</Button>
+                <div className="flex justify-end gap-2">
+                    {isEditing && (
+                        <Button type="button" variant="outline" onClick={handleCancelEdit}>
+                            <X className="mr-2 h-4 w-4" />
+                            Cancel Edit
+                        </Button>
+                    )}
+                    <Button type="submit">{isEditing ? 'Update Record' : 'Save Income Record'}</Button>
                 </div>
             </form>
           </Form>
@@ -376,6 +401,7 @@ export default function IncomePage() {
                                 <TableHead>Service Type</TableHead>
                                 <TableHead className="text-right">Total Income</TableHead>
                                 <TableHead>Payment Method</TableHead>
+                                <TableHead className='text-right'>Actions</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -385,6 +411,11 @@ export default function IncomePage() {
                                     <TableCell className="capitalize">{record.serviceType.replace(/_/g, " ")}</TableCell>
                                     <TableCell className="text-right">${totalIncomeForRecord(record).toFixed(2)}</TableCell>
                                     <TableCell className="capitalize">{record.paymentMethod.replace(/_/g, " ")}</TableCell>
+                                    <TableCell className="text-right">
+                                        <Button variant="ghost" size="icon" onClick={() => handleEdit(index)}>
+                                            <Pencil className="h-4 w-4" />
+                                        </Button>
+                                    </TableCell>
                                 </TableRow>
                             ))}
                         </TableBody>

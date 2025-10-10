@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { useForm } from 'react';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from "date-fns"
@@ -108,7 +108,7 @@ export default function IncomePage() {
 
   function onSubmit(data: z.infer<typeof FormSchema>) {
     const totalIncome = data.firstOffering + data.secondOffering + data.childrenOffering + data.tithes + data.covenantOffering + data.thanksgivingOffering + data.specialDonations;
-    setSavedRecords(prevRecords => [...prevRecords, {...data, totalIncome}]);
+    setSavedRecords(prevRecords => [...prevRecords, {...data, totalIncome} as any]);
     
     toast({
       title: "Income Recorded",

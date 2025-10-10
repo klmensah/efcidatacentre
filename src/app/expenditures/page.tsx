@@ -32,7 +32,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 const FormSchema = z.object({
-  expenditureType: z.enum(['technical', 'welfare', 'honorarium', 'missions', 'utilities', 'stationery', 'other']),
+  expenditureType: z.enum(['equipment', 'light_bill', 'water_bill', 'decor', 'salaries', 'maintenance', 'miscellaneous', 'other']),
   approvalDate: z.date({ required_error: "An approval date is required." }),
   amount: z.coerce.number().min(0.01, 'Amount must be greater than 0.'),
   description: z.string().min(3, 'Description is required.'),
@@ -122,12 +122,13 @@ export default function ExpendituresPage() {
                                 </SelectTrigger>
                                 </FormControl>
                                 <SelectContent>
-                                    <SelectItem value="technical">Technical</SelectItem>
-                                    <SelectItem value="welfare">Welfare</SelectItem>
-                                    <SelectItem value="honorarium">Honorarium</SelectItem>
-                                    <SelectItem value="missions">Missions</SelectItem>
-                                    <SelectItem value="utilities">Utilities</SelectItem>
-                                    <SelectItem value="stationery">Stationery</SelectItem>
+                                    <SelectItem value="equipment">Equipment</SelectItem>
+                                    <SelectItem value="light_bill">Light Bill</SelectItem>
+                                    <SelectItem value="water_bill">Water Bill</SelectItem>
+                                    <SelectItem value="decor">Decor</SelectItem>
+                                    <SelectItem value="salaries">Salaries</SelectItem>
+                                    <SelectItem value="maintenance">Maintenance</SelectItem>
+                                    <SelectItem value="miscellaneous">Miscellaneous</SelectItem>
                                     <SelectItem value="other">Other</SelectItem>
                                 </SelectContent>
                             </Select>
@@ -267,3 +268,5 @@ export default function ExpendituresPage() {
     </div>
   );
 }
+
+    

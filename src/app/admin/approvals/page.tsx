@@ -33,12 +33,13 @@ export default function ApprovalsPage() {
     const userRef = doc(firestore, 'users', uid);
     const updateData = { status: status };
 
-    toast({
-        title: 'User Updated',
-        description: `User has been ${status}.`,
-    });
-
     updateDoc(userRef, updateData)
+      .then(() => {
+        toast({
+          title: 'User Updated',
+          description: `User has been ${status}.`,
+        });
+      })
       .catch((serverError) => {
         const permissionError = new FirestorePermissionError({
             path: userRef.path,

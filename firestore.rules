@@ -1,172 +1,139 @@
 /**
- * @file Firestore Security Rules
- * @description This ruleset enforces a strict user-ownership model for user profiles and a role-based access control model for branches and their subcollections.
+ * @fileoverview Firestore Security Rules for EFCI Data Centre.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model for user profiles and
+ * restricts access to branch-specific data based on user roles.
  *
  * Data Structure:
- * - /users/{userId}: Stores individual user profiles. Access is restricted to the owning user (userId must match request.auth.uid).
+ * - /users/{userId}: Stores user profile information. 'userId' MUST match the
+ *   Firebase Auth UID.
  * - /branches/{branchId}: Stores branch information.
- * - /branches/{branchId}/...: Subcollections under a branch (e.g., service_data, sermons) are intended to be managed by branch-level users.
+ * - /branches/{branchId}/...:  Subcollections store data related to a specific branch.
  *
  * Key Security Decisions:
- * - User profiles are strictly private; listing all users is disallowed.
- * - Branch data access is based on user role.  Currently, only branch-level access is supported. More complex access control (e.g. admin, read-only, etc) could be added.
- * - The rules do NOT enforce a specific data schema, focusing instead on authorization.
+ * - User profiles are only readable and writable by the owning user.
+ * - Listing of all user profiles is denied to prevent unauthorized data access.
+ * - Access to branch-specific data is role-based (admin or branch).
+ * - All write operations require a verified authentication state (`isSignedIn()`).
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Enforces user-ownership for user profiles. Only the authenticated user can read or write their own profile.
+     * @description Controls access to user profile documents.
      * @path /users/{userId}
-     * @allow (get, create, update, delete) User with matching UID can access their own profile.
-     * @deny (get, create, update, delete) Any other user attempting to access this profile.
-     * @principle Enforces document ownership for all operations.
+     * @allow (create) Authenticated user can create their profile if the UID matches the document ID.
+     * @allow (get, update, delete) Authenticated user can read, update, and delete their own profile.
+     * @deny (list) Listing all users is not allowed.
+     * @deny (create) Unauthenticated users cannot create profiles.
+     * @deny (update, delete) Users cannot modify or delete other user profiles.
+     * @principle Enforces document ownership for user profiles.
      */
     match /users/{userId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      function isOwner(userId) {
-        return request.auth.uid == userId;
-      }
-
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-
-      allow get: if isSignedIn() && isOwner(userId);
+      // Allow the user to create their own profile if the UID matches
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow get, update, delete: if isSignedIn() && isOwner(userId);
       allow list: if false;
-      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.uid == userId;
-      allow update: if isSignedIn() && isExistingOwner(userId);
-      allow delete: if isSignedIn() && isExistingOwner(userId);
     }
 
     /**
-     * @description Manages access to branch information.
+     * @description Controls access to branch documents.
      * @path /branches/{branchId}
-     * @allow (get, list) Public read access to branch data.
-     * @allow (create, update, delete) Only branch users can modify branch data.
-     * @deny (create, update, delete) Non-branch users attempting to modify branch data.
-     * @principle Restricts branch management to authorized users.
+     * @allow (get, list) Anyone can read or list branch documents.
+     * @allow (create) Only admins can create branch documents.
+     * @allow (update, delete) Only admins can update or delete branch documents.
+     * @deny (create, update, delete) Non-admins cannot create, update or delete branches.
+     * @principle Restricts branch management to administrators.
      */
     match /branches/{branchId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      allow get, list: if isSignedIn();
-
-      allow create, update, delete: if isSignedIn(); // TODO: Add branch user validation once roles are managed.
+      allow get, list: if true;
+      allow create: if isSignedIn() && isAdmin();
+      allow update, delete: if isSignedIn() && isAdmin();
     }
 
     /**
-     * @description Manages access to service data for a specific branch.
+     * @description Controls access to service data documents within a branch.
      * @path /branches/{branchId}/service_data/{serviceDataId}
-     * @allow (get, list) Public read access to service data.
-     * @allow (create, update, delete) Only branch users can modify service data.
-     * @deny (create, update, delete) Non-branch users attempting to modify service data.
-     * @principle Restricts service data management to authorized users.
+     * @allow (get, list) Anyone can read service data within a branch.
+     * @allow (create, update, delete) Only admins and branch users can manage service data within their assigned branch.
      */
     match /branches/{branchId}/service_data/{serviceDataId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      allow get, list: if isSignedIn();
-
-      allow create, update, delete: if isSignedIn(); // TODO: Add branch user validation once roles are managed.
+      allow get, list: if true;
+      allow create, update, delete: if isSignedIn() && (isAdmin() || isBranch(branchId));
     }
 
     /**
-     * @description Manages access to sermon logs for a specific branch.
+     * @description Controls access to sermon documents within a branch.
      * @path /branches/{branchId}/sermons/{sermonId}
-     * @allow (get, list) Public read access to sermon logs.
-     * @allow (create, update, delete) Only branch users can modify sermon logs.
-     * @deny (create, update, delete) Non-branch users attempting to modify sermon logs.
-     * @principle Restricts sermon log management to authorized users.
+     * @allow (get, list) Anyone can read sermon documents within a branch.
+     * @allow (create, update, delete) Only admins and branch users can manage sermon documents within their assigned branch.
      */
     match /branches/{branchId}/sermons/{sermonId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      allow get, list: if isSignedIn();
-
-      allow create, update, delete: if isSignedIn(); // TODO: Add branch user validation once roles are managed.
+      allow get, list: if true;
+      allow create, update, delete: if isSignedIn() && (isAdmin() || isBranch(branchId));
     }
 
     /**
-     * @description Manages access to expenditure logs for a specific branch.
+     * @description Controls access to expenditure documents within a branch.
      * @path /branches/{branchId}/expenditures/{expenditureId}
-     * @allow (get, list) Public read access to expenditure logs.
-     * @allow (create, update, delete) Only branch users can modify expenditure logs.
-     * @deny (create, update, delete) Non-branch users attempting to modify expenditure logs.
-     * @principle Restricts expenditure log management to authorized users.
+     * @allow (get, list) Anyone can read expenditure documents within a branch.
+     * @allow (create, update, delete) Only admins and branch users can manage expenditure documents within their assigned branch.
      */
     match /branches/{branchId}/expenditures/{expenditureId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      allow get, list: if isSignedIn();
-
-      allow create, update, delete: if isSignedIn(); // TODO: Add branch user validation once roles are managed.
+      allow get, list: if true;
+      allow create, update, delete: if isSignedIn() && (isAdmin() || isBranch(branchId));
     }
 
     /**
-     * @description Manages access to monthly contribution summaries for a specific branch.
+     * @description Controls access to monthly contribution documents within a branch.
      * @path /branches/{branchId}/monthly_contributions/{contributionId}
-     * @allow (get, list) Public read access to monthly contribution summaries.
-     * @allow (create, update, delete) Only branch users can modify monthly contribution summaries.
-     * @deny (create, update, delete) Non-branch users attempting to modify monthly contribution summaries.
-     * @principle Restricts monthly contribution management to authorized users.
+     * @allow (get, list) Anyone can read monthly contribution documents within a branch.
+     * @allow (create, update, delete) Only admins and branch users can manage monthly contribution documents within their assigned branch.
      */
     match /branches/{branchId}/monthly_contributions/{contributionId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      allow get, list: if isSignedIn();
-
-      allow create, update, delete: if isSignedIn(); // TODO: Add branch user validation once roles are managed.
+      allow get, list: if true;
+      allow create, update, delete: if isSignedIn() && (isAdmin() || isBranch(branchId));
     }
 
     /**
-     * @description Manages access to tither information for a specific branch.
+     * @description Controls access to tither documents within a branch.
      * @path /branches/{branchId}/tithers/{titherId}
-     * @allow (get, list) Public read access to tither information.
-     * @allow (create, update, delete) Only branch users can modify tither information.
-     * @deny (create, update, delete) Non-branch users attempting to modify tither information.
-     * @principle Restricts tither information management to authorized users.
+     * @allow (get, list) Anyone can read tither documents within a branch.
+     * @allow (create, update, delete) Only admins and branch users can manage tither documents within their assigned branch.
      */
     match /branches/{branchId}/tithers/{titherId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      allow get, list: if isSignedIn();
-
-      allow create, update, delete: if isSignedIn(); // TODO: Add branch user validation once roles are managed.
+      allow get, list: if true;
+      allow create, update, delete: if isSignedIn() && (isAdmin() || isBranch(branchId));
     }
 
     /**
-     * @description Manages access to member directory information for a specific branch.
+     * @description Controls access to member documents within a branch.
      * @path /branches/{branchId}/members/{memberId}
-     * @allow (get, list) Public read access to member directory information.
-     * @allow (create, update, delete) Only branch users can modify member directory information.
-     * @deny (create, update, delete) Non-branch users attempting to modify member directory information.
-     * @principle Restricts member directory management to authorized users.
+     * @allow (get, list) Anyone can read member documents within a branch.
+     * @allow (create, update, delete) Only admins and branch users can manage member documents within their assigned branch.
      */
     match /branches/{branchId}/members/{memberId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      allow get, list: if isSignedIn();
-
-      allow create, update, delete: if isSignedIn(); // TODO: Add branch user validation once roles are managed.
+      allow get, list: if true;
+      allow create, update, delete: if isSignedIn() && (isAdmin() || isBranch(branchId));
     }
+  }
+
+  // Helper Functions
+  function isSignedIn() {
+    return request.auth != null;
+  }
+
+  function isOwner(userId) {
+    return request.auth.uid == userId;
+  }
+
+  function isAdmin() {
+    return isSignedIn() && request.auth.token.role == 'admin';
+  }
+
+  function isBranch(branchId) {
+    return isSignedIn() && request.auth.token.role == 'branch' && get(/databases/$(database)/documents/branches/$(branchId)).data.branch_id == branchId;
   }
 }

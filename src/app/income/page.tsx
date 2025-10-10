@@ -1,9 +1,10 @@
 'use client';
-import { useForm } from 'react-hook-form';
+import { useState } from 'react';
+import { useForm } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from "date-fns"
-import { Calendar as CalendarIcon } from "lucide-react"
+import { Calendar as CalendarIcon, UserCheck } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from '@/components/ui/button';
@@ -27,6 +28,8 @@ import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
+import { tithersData, type Tither } from '@/lib/mock-data';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 const FormSchema = z.object({
   serviceDate: z.date({ required_error: "A service date is required." }),
@@ -45,13 +48,60 @@ const FormSchema = z.object({
 
 export default function IncomePage() {
   const { toast } = useToast();
+  const [loadedTithers, setLoadedTithers] = useState<Tither[]>([]);
+  const [showTithers, setShowTithers] = useState(false);
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
     defaultValues: {
-        paymentReference: ""
+        paymentReference: "",
+        firstOffering: 0,
+        secondOffering: 0,
+        childrenOffering: 0,
+        tithes: 0,
+        covenantOffering: 0,
+        thanksgivingOffering: 0,
+        specialDonations: 0,
     }
   });
+
+  const serviceDate = form.watch("serviceDate");
+
+  function handleLoadTithers() {
+    if (!serviceDate) {
+      toast({
+        variant: "destructive",
+        title: "Select Service Date",
+        description: "Please select a service date before loading tithers.",
+      });
+      return;
+    }
+
+    const serviceDateString = format(serviceDate, "yyyy-MM-dd");
+    const filteredTithers = tithersData.filter(t => t.date === serviceDateString);
+    
+    if (filteredTithers.length === 0) {
+        toast({
+            title: "No Tithers Found",
+            description: `No tithers found for ${format(serviceDate, "PPP")}.`,
+        });
+        setLoadedTithers([]);
+        setShowTithers(false);
+        form.setValue('tithes', 0);
+        return;
+    }
+
+    const totalTithes = filteredTithers.reduce((sum, tither) => sum + tither.amount, 0);
+    
+    form.setValue('tithes', totalTithes, { shouldValidate: true });
+    setLoadedTithers(filteredTithers);
+    setShowTithers(true);
+
+    toast({
+      title: "Tithers Loaded",
+      description: `Total tithes of $${totalTithes.toFixed(2)} loaded for ${format(serviceDate, "PPP")}.`,
+    });
+  }
 
   function onSubmit(data: z.infer<typeof FormSchema>) {
     console.log(data);
@@ -60,6 +110,8 @@ export default function IncomePage() {
       description: `Income for ${format(data.serviceDate, "PPP")} has been successfully recorded.`,
     });
     form.reset();
+    setShowTithers(false);
+    setLoadedTithers([]);
   }
 
   return (
@@ -160,7 +212,7 @@ export default function IncomePage() {
                                     <FormItem><FormLabel>Children Offering</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
                                 )} />
                                 <FormField control={form.control} name="tithes" render={({ field }) => (
-                                    <FormItem><FormLabel>Tithes</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
+                                    <FormItem><FormLabel>Tithes</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} readOnly={showTithers} /></FormControl><FormMessage /></FormItem>
                                 )} />
                                 <FormField control={form.control} name="covenantOffering" render={({ field }) => (
                                     <FormItem><FormLabel>Covenant Offering</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
@@ -253,10 +305,31 @@ export default function IncomePage() {
                             <CardHeader>
                                 <CardTitle className='font-headline text-lg'>Tither Information</CardTitle>
                             </CardHeader>
-                            <CardContent>
-                                <Button variant="outline" className="w-full" onClick={() => toast({ title: "Tithers loading...", description: "This is a placeholder action."})}>
+                            <CardContent className="space-y-4">
+                                <Button type="button" variant="outline" className="w-full" onClick={handleLoadTithers}>
+                                    <UserCheck className="mr-2 h-4 w-4"/>
                                     Load Tithers
                                 </Button>
+                                {showTithers && loadedTithers.length > 0 && (
+                                    <div className="rounded-md border">
+                                        <Table>
+                                            <TableHeader>
+                                                <TableRow>
+                                                    <TableHead>Tither Name</TableHead>
+                                                    <TableHead className="text-right">Amount</TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
+                                                {loadedTithers.map((tither) => (
+                                                    <TableRow key={tither.id}>
+                                                        <TableCell className="font-medium">{tither.name}</TableCell>
+                                                        <TableCell className="text-right">${tither.amount.toFixed(2)}</TableCell>
+                                                    </TableRow>
+                                                ))}
+                                            </TableBody>
+                                        </Table>
+                                    </div>
+                                )}
                             </CardContent>
                         </Card>
                     </div>

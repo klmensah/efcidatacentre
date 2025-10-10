@@ -1,4 +1,5 @@
 import { type ChartConfig } from "@/components/ui/chart"
+import { Tither } from "./types";
 
 export const attendanceData = [
   { month: "January", desktop: 1860, mobile: 800 },
@@ -79,3 +80,17 @@ export const expenditureReport = {
         "utilities": 220,
     }
 }
+
+const today = new Date();
+const sunday = new Date(today);
+sunday.setDate(today.getDate() - today.getDay());
+
+export const tithersData: Tither[] = [
+    { id: '1', date: format(sunday, 'yyyy-MM-dd'), name: 'Alice Johnson', amount: 150.00 },
+    { id: '2', date: format(sunday, 'yyyy-MM-dd'), name: 'Bob Williams', amount: 200.50 },
+    { id: '3', date: format(sunday, 'yyyy-MM-dd'), name: 'Charlie Brown', amount: 75.00 },
+    { id: '4', date: format(sunday, 'yyyy-MM-dd'), name: 'Diana Miller', amount: 320.75 },
+    { id: '5', date: '2024-07-07', name: 'Eve Davis', amount: 100.00 },
+    { id: '6', date: '2024-07-07', name: 'Frank White', amount: 500.00 },
+];
+export { Tither };

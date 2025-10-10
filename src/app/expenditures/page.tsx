@@ -1,3 +1,4 @@
+
 'use client';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -30,6 +31,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useAppStore } from '@/hooks/use-store';
 
 const FormSchema = z.object({
   expenditureType: z.enum(['equipment', 'light_bill', 'water_bill', 'decor', 'salaries', 'maintenance', 'miscellaneous', 'other']),
@@ -54,7 +56,7 @@ const defaultFormValues: Partial<ExpenditureRecord> = {
 
 export default function ExpendituresPage() {
   const { toast } = useToast();
-  const [savedRecords, setSavedRecords] = useState<ExpenditureRecord[]>([]);
+  const { expenditureRecords, addExpenditureRecord, updateExpenditureRecord } = useAppStore();
   const [editingRecordIndex, setEditingRecordIndex] = useState<number | null>(null);
   const [isApprovalDatePickerOpen, setApprovalDatePickerOpen] = useState(false);
   const [isPaymentDatePickerOpen, setPaymentDatePickerOpen] = useState(false);
@@ -67,7 +69,7 @@ export default function ExpendituresPage() {
   const isEditing = editingRecordIndex !== null;
 
   function handleEdit(index: number) {
-    const recordToEdit = savedRecords[index];
+    const recordToEdit = expenditureRecords[index];
     setEditingRecordIndex(index);
     form.reset(recordToEdit);
   }
@@ -79,16 +81,14 @@ export default function ExpendituresPage() {
 
   function onSubmit(data: z.infer<typeof FormSchema>) {
     if (isEditing) {
-        const updatedRecords = [...savedRecords];
-        updatedRecords[editingRecordIndex] = data;
-        setSavedRecords(updatedRecords);
+        updateExpenditureRecord(editingRecordIndex, data);
         toast({
             title: "Record Updated",
             description: `Expenditure for ${data.description} has been updated.`
         });
         handleCancelEdit();
     } else {
-        setSavedRecords(prevRecords => [...prevRecords, data]);
+        addExpenditureRecord(data);
         toast({
           title: "Expenditure Recorded",
           description: `Expenditure for ${data.description} has been successfully recorded.`,
@@ -230,7 +230,7 @@ export default function ExpendituresPage() {
         </CardContent>
       </Card>
         
-        {savedRecords.length > 0 && (
+        {expenditureRecords.length > 0 && (
             <Card>
                 <CardHeader>
                     <CardTitle className="font-headline">Saved Expenditure Records</CardTitle>
@@ -247,7 +247,7 @@ export default function ExpendituresPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {savedRecords.map((record, index) => (
+                            {expenditureRecords.map((record, index) => (
                                 <TableRow key={index} onDoubleClick={() => handleEdit(index)} className="cursor-pointer">
                                     <TableCell>{format(record.paymentDate, "PPP")}</TableCell>
                                     <TableCell className="font-medium">{record.description}</TableCell>

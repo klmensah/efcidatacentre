@@ -1,3 +1,4 @@
+
 'use client';
 import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
@@ -22,9 +23,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { tithersData as initialTithersData, type Tither } from '@/lib/mock-data';
-import { membersData } from '@/lib/mock-data';
 import { Combobox } from '@/components/ui/combobox';
+import { useAppStore } from '@/hooks/use-store';
 
 const FormSchema = z.object({
   date: z.date({ required_error: "A date is required." }),
@@ -41,7 +41,7 @@ const defaultFormValues: Partial<TitherFormValues> = {
 
 export default function TithersPage() {
   const { toast } = useToast();
-  const [savedTithers, setSavedTithers] = useState<Tither[]>(initialTithersData);
+  const { tithers, addTither, updateTither, members } = useAppStore();
   const [editingTitherIndex, setEditingTitherIndex] = useState<number | null>(null);
   const [isDatePickerOpen, setDatePickerOpen] = useState(false);
 
@@ -52,13 +52,13 @@ export default function TithersPage() {
   
   const isEditing = editingTitherIndex !== null;
 
-  const memberOptions = useMemo(() => membersData.map(member => ({
+  const memberOptions = useMemo(() => members.map(member => ({
     label: member.fullName,
     value: member.fullName,
-  })), []);
+  })), [members]);
 
   function handleEdit(index: number) {
-    const titherToEdit = savedTithers[index];
+    const titherToEdit = tithers[index];
     setEditingTitherIndex(index);
     form.reset({
         ...titherToEdit,
@@ -72,24 +72,22 @@ export default function TithersPage() {
   }
 
   function onSubmit(data: TitherFormValues) {
-    const newTitherRecord: Tither = {
-        id: isEditing ? savedTithers[editingTitherIndex!].id : new Date().toISOString(),
+    const newTitherRecord = {
+        id: isEditing ? tithers[editingTitherIndex!].id : new Date().toISOString(),
         date: format(data.date, 'yyyy-MM-dd'),
         name: data.name,
         amount: data.amount,
     };
 
     if (isEditing) {
-        const updatedTithers = [...savedTithers];
-        updatedTithers[editingTitherIndex!] = newTitherRecord;
-        setSavedTithers(updatedTithers);
+        updateTither(editingTitherIndex!, newTitherRecord);
         toast({
             title: "Tither Updated",
             description: `Record for ${data.name} has been updated.`
         });
         handleCancelEdit();
     } else {
-        setSavedTithers(prevTithers => [...prevTithers, newTitherRecord]);
+        addTither(newTitherRecord);
         toast({
           title: "Tither Added",
           description: `${data.name} has been added to the tithers list.`,
@@ -209,7 +207,7 @@ export default function TithersPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {savedTithers.map((tither, index) => (
+                            {tithers.map((tither, index) => (
                                 <TableRow key={tither.id} onDoubleClick={() => handleEdit(index)} className="cursor-pointer">
                                     <TableCell>{format(new Date(tither.date), "PPP")}</TableCell>
                                     <TableCell className="font-medium">{tither.name}</TableCell>

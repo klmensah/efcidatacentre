@@ -1,3 +1,4 @@
+
 'use client';
 import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
@@ -22,7 +23,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { membersData as initialMembersData, type Member } from '@/lib/mock-data';
+import { Member } from '@/lib/types';
+import { useAppStore } from '@/hooks/use-store';
 
 
 const FormSchema = z.object({
@@ -54,16 +56,7 @@ const defaultFormValues: Partial<MemberFormValues> = {
 
 export default function MembersPage() {
   const { toast } = useToast();
-  const [savedMembers, setSavedMembers] = useState<Member[]>(initialMembersData.map(m => ({
-    ...m,
-    // This is a bit of a hack to make the contact and next of kin data fit the old form structure
-    // A better solution would be to update the form to handle the nested structure
-    // but for now this keeps the app working.
-    contactPhone: m.contact.phone,
-    contactEmail: m.contact.email,
-    nextOfKinName: m.nextOfKin.name,
-    nextOfKinPhone: m.nextOfKin.phone,
-  } as any)));
+  const { members, addMember, updateMember } = useAppStore();
   const [editingMemberIndex, setEditingMemberIndex] = useState<number | null>(null);
   const [isDatePickerOpen, setDatePickerOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -76,18 +69,22 @@ export default function MembersPage() {
   const isEditing = editingMemberIndex !== null;
 
   const filteredMembers = useMemo(() => {
-    if (!searchTerm) return savedMembers;
-    return savedMembers.filter(member => 
+    if (!searchTerm) return members;
+    return members.filter(member => 
       member.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       member.membershipNumber.toLowerCase().includes(searchTerm.toLowerCase())
     );
-  }, [savedMembers, searchTerm]);
+  }, [members, searchTerm]);
 
   function handleEdit(index: number) {
-    const memberToEdit = savedMembers[index];
+    const memberToEdit = members[index];
     setEditingMemberIndex(index);
     form.reset({
         ...memberToEdit,
+        contactPhone: memberToEdit.contact.phone,
+        contactEmail: memberToEdit.contact.email,
+        nextOfKinName: memberToEdit.nextOfKin.name,
+        nextOfKinPhone: memberToEdit.nextOfKin.phone,
         dateOfBirth: new Date(memberToEdit.dateOfBirth)
     });
   }
@@ -111,7 +108,7 @@ export default function MembersPage() {
 
   function onSubmit(data: MemberFormValues) {
     const newMemberRecord: Member = {
-      id: isEditing ? savedMembers[editingMemberIndex!].id : new Date().toISOString(),
+      id: isEditing ? members[editingMemberIndex!].id : new Date().toISOString(),
       ...data,
       dateOfBirth: data.dateOfBirth.toISOString(),
       contact: {
@@ -125,16 +122,14 @@ export default function MembersPage() {
     };
 
     if (isEditing) {
-      const updatedMembers = [...savedMembers];
-      updatedMembers[editingMemberIndex!] = newMemberRecord;
-      setSavedMembers(updatedMembers);
+      updateMember(editingMemberIndex!, newMemberRecord);
       toast({
         title: 'Member Updated',
         description: `Record for ${data.fullName} has been updated.`,
       });
       handleCancelEdit();
     } else {
-      setSavedMembers((prevMembers) => [...prevMembers, newMemberRecord]);
+      addMember(newMemberRecord);
       toast({
         title: 'Member Added',
         description: `${data.fullName} has been added to the directory.`,
@@ -217,7 +212,7 @@ export default function MembersPage() {
         </CardContent>
       </Card>
 
-      {savedMembers.length > 0 && (
+      {members.length > 0 && (
         <Card>
           <CardHeader>
             <div className="flex justify-between items-center">
@@ -246,7 +241,7 @@ export default function MembersPage() {
               </TableHeader>
               <TableBody>
                 {filteredMembers.map((member, index) => (
-                  <TableRow key={member.id} onDoubleClick={() => handleEdit(savedMembers.findIndex(m => m.id === member.id))} className="cursor-pointer">
+                  <TableRow key={member.id} onDoubleClick={() => handleEdit(members.findIndex(m => m.id === member.id))} className="cursor-pointer">
                     <TableCell className="font-medium">{member.membershipNumber}</TableCell>
                     <TableCell>{member.fullName}</TableCell>
                     <TableCell>{member.contact.phone}</TableCell>
@@ -255,7 +250,7 @@ export default function MembersPage() {
                        <Button variant="ghost" size="icon" onClick={() => handleViewPhoto(member.passportPhotoUrl)} disabled={!member.passportPhotoUrl}>
                         <Eye className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" onClick={() => handleEdit(savedMembers.findIndex(m => m.id === member.id))}>
+                      <Button variant="ghost" size="icon" onClick={() => handleEdit(members.findIndex(m => m.id === member.id))}>
                         <Pencil className="h-4 w-4" />
                       </Button>
                     </TableCell>

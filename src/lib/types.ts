@@ -1,3 +1,4 @@
+
 export interface ServiceRecord {
     id: string;
     date: string;
@@ -72,5 +73,6 @@ export interface ServiceRecord {
       phone: string;
     };
     department?: string;
+    passportPhotoUrl?: string;
   }
   

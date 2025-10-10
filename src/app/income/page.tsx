@@ -1,5 +1,6 @@
+
 'use client';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -30,6 +31,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { tithersData, type Tither } from '@/lib/mock-data';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useAppStore } from '@/hooks/use-store';
 
 const FormSchema = z.object({
   serviceDate: z.date({ required_error: "A service date is required." }),
@@ -61,9 +63,9 @@ const defaultFormValues = {
 
 export default function IncomePage() {
   const { toast } = useToast();
+  const { incomeRecords, addIncomeRecord, updateIncomeRecord } = useAppStore();
   const [loadedTithers, setLoadedTithers] = useState<Tither[]>([]);
   const [showTithers, setShowTithers] = useState(false);
-  const [savedRecords, setSavedRecords] = useState<IncomeRecord[]>([]);
   const [editingRecordIndex, setEditingRecordIndex] = useState<number | null>(null);
   const [isServiceDatePickerOpen, setServiceDatePickerOpen] = useState(false);
   const [isDepositDatePickerOpen, setDepositDatePickerOpen] = useState(false);
@@ -113,7 +115,7 @@ export default function IncomePage() {
   }
 
   function handleEdit(index: number) {
-    const recordToEdit = savedRecords[index];
+    const recordToEdit = incomeRecords[index];
     setEditingRecordIndex(index);
     form.reset(recordToEdit);
     setShowTithers(false);
@@ -129,16 +131,14 @@ export default function IncomePage() {
 
   function onSubmit(data: z.infer<typeof FormSchema>) {
     if (isEditing) {
-        const updatedRecords = [...savedRecords];
-        updatedRecords[editingRecordIndex] = data;
-        setSavedRecords(updatedRecords);
+        updateIncomeRecord(editingRecordIndex, data);
         toast({
             title: "Record Updated",
             description: `Income for ${format(data.serviceDate, "PPP")} has been updated.`
         });
         handleCancelEdit();
     } else {
-        setSavedRecords(prevRecords => [...prevRecords, data]);
+        addIncomeRecord(data);
         toast({
           title: "Income Recorded",
           description: `Income for ${format(data.serviceDate, "PPP")} has been successfully recorded.`,
@@ -396,7 +396,7 @@ export default function IncomePage() {
         </CardContent>
       </Card>
         
-        {savedRecords.length > 0 && (
+        {incomeRecords.length > 0 && (
             <Card>
                 <CardHeader>
                     <CardTitle className="font-headline">Saved Income Records</CardTitle>
@@ -413,7 +413,7 @@ export default function IncomePage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {savedRecords.map((record, index) => (
+                            {incomeRecords.map((record, index) => (
                                 <TableRow key={index} onDoubleClick={() => handleEdit(index)} className="cursor-pointer">
                                     <TableCell>{format(record.serviceDate, "PPP")}</TableCell>
                                     <TableCell className="capitalize">{record.serviceType.replace(/_/g, " ")}</TableCell>

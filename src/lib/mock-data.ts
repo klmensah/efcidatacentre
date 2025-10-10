@@ -1,7 +1,7 @@
 
 import { type ChartConfig } from "@/components/ui/chart"
-import { Tither } from "./types";
-import { format } from "date-fns";
+import { Tither, Member } from "./types";
+import { format, subDays } from "date-fns";
 
 export const attendanceData = [
   { month: "January", desktop: 1860, mobile: 800 },
@@ -87,6 +87,15 @@ const today = new Date();
 const sunday = new Date(today);
 sunday.setDate(today.getDate() - today.getDay());
 
+export const membersData: Member[] = [
+    { id: '1', membershipNumber: 'EFCI-001', fullName: 'Alice Johnson', address: '123 Gospel Rd, Accra', dateOfBirth: subDays(new Date(), 30 * 365).toISOString(), contact: { phone: '024-111-2222' }, nextOfKin: { name: 'Alex Johnson', phone: '024-111-2223' }, department: 'Choir', passportPhotoUrl: 'https://picsum.photos/seed/1/200/200' },
+    { id: '2', membershipNumber: 'EFCI-002', fullName: 'Bob Williams', address: '456 Faith Ave, Accra', dateOfBirth: subDays(new Date(), 45 * 365).toISOString(), contact: { phone: '024-333-4444' }, nextOfKin: { name: 'Betty Williams', phone: '024-333-4445' }, department: 'Ushers', passportPhotoUrl: 'https://picsum.photos/seed/2/200/200' },
+    { id: '3', membershipNumber: 'EFCI-003', fullName: 'Charlie Brown', address: '789 Grace Ln, Accra', dateOfBirth: subDays(new Date(), 22 * 365).toISOString(), contact: { phone: '024-555-6666' }, nextOfKin: { name: 'Catherine Brown', phone: '024-555-6667' }, department: 'Sunday School', passportPhotoUrl: '' },
+    { id: '4', membershipNumber: 'EFCI-004', fullName: 'Diana Miller', address: '101 Victory St, Accra', dateOfBirth: subDays(new Date(), 50 * 365).toISOString(), contact: { phone: '024-777-8888' }, nextOfKin: { name: 'David Miller', phone: '024-777-8889' }, department: 'Welfare', passportPhotoUrl: 'https://picsum.photos/seed/4/200/200' },
+    { id: '5', membershipNumber: 'EFCI-005', fullName: 'Eve Davis', address: '212 Mercy Blvd, Accra', dateOfBirth: subDays(new Date(), 35 * 365).toISOString(), contact: { phone: '024-999-0000' }, nextOfKin: { name: 'Edward Davis', phone: '024-999-0001' }, department: 'Technical', passportPhotoUrl: '' },
+    { id: '6', membershipNumber: 'EFCI-006', fullName: 'Frank White', address: '333 Praise Pt, Accra', dateOfBirth: subDays(new Date(), 28 * 365).toISOString(), contact: { phone: '024-222-1111' }, nextOfKin: { name: 'Fiona White', phone: '024-222-1112' }, department: 'Prayer', passportPhotoUrl: 'https://picsum.photos/seed/6/200/200' }
+]
+
 export const tithersData: Tither[] = [
     { id: '1', date: format(sunday, 'yyyy-MM-dd'), name: 'Alice Johnson', amount: 150.00 },
     { id: '2', date: format(sunday, 'yyyy-MM-dd'), name: 'Bob Williams', amount: 200.50 },
@@ -95,4 +104,4 @@ export const tithersData: Tither[] = [
     { id: '5', date: '2024-07-07', name: 'Eve Davis', amount: 100.00 },
     { id: '6', date: '2024-07-07', name: 'Frank White', amount: 500.00 },
 ];
-export { Tither };
+export { Tither, Member };

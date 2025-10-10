@@ -22,6 +22,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { membersData as initialMembersData, type Member } from '@/lib/mock-data';
+
 
 const FormSchema = z.object({
   membershipNumber: z.string().min(1, 'Membership number is required.'),
@@ -38,11 +40,6 @@ const FormSchema = z.object({
 
 type MemberFormValues = z.infer<typeof FormSchema>;
 
-// Mock data structure, aligning with the form
-interface Member extends MemberFormValues {
-    id: string;
-}
-
 const defaultFormValues: Partial<MemberFormValues> = {
   membershipNumber: '',
   fullName: '',
@@ -57,7 +54,16 @@ const defaultFormValues: Partial<MemberFormValues> = {
 
 export default function MembersPage() {
   const { toast } = useToast();
-  const [savedMembers, setSavedMembers] = useState<Member[]>([]);
+  const [savedMembers, setSavedMembers] = useState<Member[]>(initialMembersData.map(m => ({
+    ...m,
+    // This is a bit of a hack to make the contact and next of kin data fit the old form structure
+    // A better solution would be to update the form to handle the nested structure
+    // but for now this keeps the app working.
+    contactPhone: m.contact.phone,
+    contactEmail: m.contact.email,
+    nextOfKinName: m.nextOfKin.name,
+    nextOfKinPhone: m.nextOfKin.phone,
+  } as any)));
   const [editingMemberIndex, setEditingMemberIndex] = useState<number | null>(null);
   const [isDatePickerOpen, setDatePickerOpen] = useState(false);
 
@@ -98,6 +104,15 @@ export default function MembersPage() {
     const newMemberRecord: Member = {
       id: isEditing ? savedMembers[editingMemberIndex!].id : new Date().toISOString(),
       ...data,
+      dateOfBirth: data.dateOfBirth.toISOString(),
+      contact: {
+        phone: data.contactPhone,
+        email: data.contactEmail,
+      },
+      nextOfKin: {
+        name: data.nextOfKinName,
+        phone: data.nextOfKinPhone,
+      }
     };
 
     if (isEditing) {
@@ -214,7 +229,7 @@ export default function MembersPage() {
                   <TableRow key={member.id} onDoubleClick={() => handleEdit(index)} className="cursor-pointer">
                     <TableCell className="font-medium">{member.membershipNumber}</TableCell>
                     <TableCell>{member.fullName}</TableCell>
-                    <TableCell>{member.contactPhone}</TableCell>
+                    <TableCell>{member.contact.phone}</TableCell>
                     <TableCell>{member.department || 'N/A'}</TableCell>
                     <TableCell className="text-right">
                        <Button variant="ghost" size="icon" onClick={() => handleViewPhoto(member.passportPhotoUrl)} disabled={!member.passportPhotoUrl}>

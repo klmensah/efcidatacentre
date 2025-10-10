@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from "date-fns"
-import { Calendar as CalendarIcon, UserPlus, Pencil, X } from "lucide-react"
+import { Calendar as CalendarIcon, UserPlus, Pencil, X, Check, ChevronsUpDown } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from '@/components/ui/button';
@@ -22,7 +22,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { tithersData as initialTithersData, type Tither } from '@/lib/mock-data';
+import { tithersData as initialTithersData, type Tither, membersData as initialMembersData, type Member } from '@/lib/mock-data';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from '@/components/ui/command';
 
 const FormSchema = z.object({
   date: z.date({ required_error: "A date is required." }),
@@ -42,6 +43,8 @@ export default function TithersPage() {
   const [savedTithers, setSavedTithers] = useState<Tither[]>(initialTithersData);
   const [editingTitherIndex, setEditingTitherIndex] = useState<number | null>(null);
   const [isDatePickerOpen, setDatePickerOpen] = useState(false);
+  const [members] = useState<Member[]>(initialMembersData);
+  const [isComboBoxOpen, setComboBoxOpen] = useState(false);
 
   const form = useForm<TitherFormValues>({
     resolver: zodResolver(FormSchema),
@@ -148,9 +151,65 @@ export default function TithersPage() {
                                 </FormItem>
                             )}
                             />
-                        <FormField control={form.control} name="name" render={({ field }) => (
-                            <FormItem><FormLabel>Tither Name</FormLabel><FormControl><Input placeholder="e.g., Jane Doe" {...field} /></FormControl><FormMessage /></FormItem>
-                        )} />
+                        <FormField
+                          control={form.control}
+                          name="name"
+                          render={({ field }) => (
+                            <FormItem className="flex flex-col">
+                              <FormLabel>Tither Name</FormLabel>
+                              <Popover open={isComboBoxOpen} onOpenChange={setComboBoxOpen}>
+                                <PopoverTrigger asChild>
+                                  <FormControl>
+                                    <Button
+                                      variant="outline"
+                                      role="combobox"
+                                      className={cn(
+                                        "justify-between",
+                                        !field.value && "text-muted-foreground"
+                                      )}
+                                    >
+                                      {field.value
+                                        ? members.find(
+                                            (member) => member.fullName === field.value
+                                          )?.fullName
+                                        : "Select member"}
+                                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                    </Button>
+                                  </FormControl>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                  <Command>
+                                    <CommandInput placeholder="Search member..." />
+                                    <CommandEmpty>No member found.</CommandEmpty>
+                                    <CommandGroup>
+                                      {members.map((member) => (
+                                        <CommandItem
+                                          value={member.fullName}
+                                          key={member.id}
+                                          onSelect={() => {
+                                            form.setValue("name", member.fullName)
+                                            setComboBoxOpen(false)
+                                          }}
+                                        >
+                                          <Check
+                                            className={cn(
+                                              "mr-2 h-4 w-4",
+                                              member.fullName === field.value
+                                                ? "opacity-100"
+                                                : "opacity-0"
+                                            )}
+                                          />
+                                          {member.fullName}
+                                        </CommandItem>
+                                      ))}
+                                    </CommandGroup>
+                                  </Command>
+                                </PopoverContent>
+                              </Popover>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
                         <FormField control={form.control} name="amount" render={({ field }) => (
                             <FormItem><FormLabel>Amount</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
                         )} />

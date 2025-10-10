@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -23,6 +23,8 @@ import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { tithersData as initialTithersData, type Tither } from '@/lib/mock-data';
+import { membersData } from '@/lib/mock-data';
+import { Combobox } from '@/components/ui/combobox';
 
 const FormSchema = z.object({
   date: z.date({ required_error: "A date is required." }),
@@ -49,6 +51,11 @@ export default function TithersPage() {
   });
   
   const isEditing = editingTitherIndex !== null;
+
+  const memberOptions = useMemo(() => membersData.map(member => ({
+    label: member.fullName,
+    value: member.fullName,
+  })), []);
 
   function handleEdit(index: number) {
     const titherToEdit = savedTithers[index];
@@ -149,17 +156,22 @@ export default function TithersPage() {
                             )}
                             />
                         <FormField
-                          control={form.control}
-                          name="name"
-                          render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Tither Name</FormLabel>
-                                <FormControl>
-                                    <Input placeholder="Enter or select member's name" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                           )}
+                            control={form.control}
+                            name="name"
+                            render={({ field }) => (
+                                <FormItem className="flex flex-col">
+                                    <FormLabel>Tither Name</FormLabel>
+                                    <Combobox
+                                        options={memberOptions}
+                                        value={field.value}
+                                        onChange={field.onChange}
+                                        placeholder="Select or enter a name..."
+                                        searchPlaceholder="Search member..."
+                                        emptyPlaceholder="No member found. You can enter a new name."
+                                    />
+                                    <FormMessage />
+                                </FormItem>
+                            )}
                         />
                         <FormField control={form.control} name="amount" render={({ field }) => (
                             <FormItem><FormLabel>Amount</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>

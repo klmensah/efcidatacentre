@@ -1,20 +1,214 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Wrench } from 'lucide-react';
+'use client';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { format } from 'date-fns';
+import { Calendar as CalendarIcon, UserPlus, Pencil, X } from 'lucide-react';
+
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useToast } from '@/hooks/use-toast';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { Input } from '@/components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+
+const FormSchema = z.object({
+  membershipNumber: z.string().min(1, 'Membership number is required.'),
+  fullName: z.string().min(2, 'Full name is required.'),
+  address: z.string().min(5, 'Address is required.'),
+  dateOfBirth: z.date({ required_error: 'Date of birth is required.' }),
+  contactPhone: z.string().min(10, 'A valid phone number is required.'),
+  contactEmail: z.string().email('Invalid email address.').optional().or(z.literal('')),
+  nextOfKinName: z.string().min(2, 'Next of kin name is required.'),
+  nextOfKinPhone: z.string().min(10, 'A valid phone number is required.'),
+  department: z.string().optional(),
+});
+
+type MemberFormValues = z.infer<typeof FormSchema>;
+
+// Mock data structure, aligning with the form
+interface Member extends MemberFormValues {
+    id: string;
+}
+
+const defaultFormValues: Partial<MemberFormValues> = {
+  membershipNumber: '',
+  fullName: '',
+  address: '',
+  contactPhone: '',
+  contactEmail: '',
+  nextOfKinName: '',
+  nextOfKinPhone: '',
+  department: '',
+};
 
 export default function MembersPage() {
+  const { toast } = useToast();
+  const [savedMembers, setSavedMembers] = useState<Member[]>([]);
+  const [editingMemberIndex, setEditingMemberIndex] = useState<number | null>(null);
+  const [isDatePickerOpen, setDatePickerOpen] = useState(false);
+
+  const form = useForm<MemberFormValues>({
+    resolver: zodResolver(FormSchema),
+    defaultValues,
+  });
+
+  const isEditing = editingMemberIndex !== null;
+
+  function handleEdit(index: number) {
+    const memberToEdit = savedMembers[index];
+    setEditingMemberIndex(index);
+    form.reset({
+        ...memberToEdit,
+        dateOfBirth: new Date(memberToEdit.dateOfBirth)
+    });
+  }
+
+  function handleCancelEdit() {
+    setEditingMemberIndex(null);
+    form.reset(defaultFormValues);
+  }
+
+  function onSubmit(data: MemberFormValues) {
+    const newMemberRecord: Member = {
+      id: isEditing ? savedMembers[editingMemberIndex!].id : new Date().toISOString(),
+      ...data,
+    };
+
+    if (isEditing) {
+      const updatedMembers = [...savedMembers];
+      updatedMembers[editingMemberIndex!] = newMemberRecord;
+      setSavedMembers(updatedMembers);
+      toast({
+        title: 'Member Updated',
+        description: `Record for ${data.fullName} has been updated.`,
+      });
+      handleCancelEdit();
+    } else {
+      setSavedMembers((prevMembers) => [...prevMembers, newMemberRecord]);
+      toast({
+        title: 'Member Added',
+        description: `${data.fullName} has been added to the directory.`,
+      });
+      form.reset(defaultFormValues);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-8">
       <h1 className="text-3xl font-headline font-bold">Member Directory</h1>
-      <Card className="flex-1">
-        <CardHeader></CardHeader>
-        <CardContent className="flex flex-col items-center justify-center text-center gap-4 min-h-[400px]">
-            <div className="p-4 bg-muted rounded-full">
-                <Wrench className="h-12 w-12 text-muted-foreground" />
-            </div>
-            <CardTitle className="font-headline">Under Construction</CardTitle>
-            <p className="text-muted-foreground max-w-md">This page is currently being developed. Please check back later for the full member directory interface.</p>
+      <Card>
+        <CardHeader>
+          <CardTitle className="font-headline">{isEditing ? 'Edit Member' : 'Add New Member'}</CardTitle>
+          <CardDescription>
+            {isEditing ? 'Modify the details for this member.' : 'Enter the details for a new church member.'}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {/* Personal Information */}
+                <div className="space-y-4">
+                  <FormField control={form.control} name="membershipNumber" render={({ field }) => (
+                      <FormItem><FormLabel>Membership No.</FormLabel><FormControl><Input placeholder="e.g., EFCI-001" {...field} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                  <FormField control={form.control} name="fullName" render={({ field }) => (
+                      <FormItem><FormLabel>Full Name</FormLabel><FormControl><Input placeholder="e.g., John Doe" {...field} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                   <FormField control={form.control} name="dateOfBirth" render={({ field }) => (
+                      <FormItem className="flex flex-col"><FormLabel>Date of Birth</FormLabel><Popover open={isDatePickerOpen} onOpenChange={setDatePickerOpen}><PopoverTrigger asChild><FormControl><Button variant={'outline'} className={cn('pl-3 text-left font-normal',!field.value && 'text-muted-foreground')}>
+                        {field.value ? (format(field.value, 'PPP')) : (<span>Pick a date</span>)}
+                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                        </Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={(date) => {field.onChange(date); setDatePickerOpen(false);}} disabled={(date) => date > new Date() || date < new Date('1900-01-01')} initialFocus /></PopoverContent></Popover><FormMessage /></FormItem>
+                    )} />
+                </div>
+                {/* Contact Information */}
+                <div className="space-y-4">
+                  <FormField control={form.control} name="address" render={({ field }) => (
+                      <FormItem><FormLabel>Address</FormLabel><FormControl><Input placeholder="e.g., 123 Main St, Accra" {...field} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                  <FormField control={form.control} name="contactPhone" render={({ field }) => (
+                      <FormItem><FormLabel>Contact Phone</FormLabel><FormControl><Input placeholder="e.g., 024-123-4567" {...field} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                  <FormField control={form.control} name="contactEmail" render={({ field }) => (
+                      <FormItem><FormLabel>Email (Optional)</FormLabel><FormControl><Input placeholder="e.g., john.doe@email.com" {...field} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                </div>
+                {/* Church & Kin Information */}
+                <div className="space-y-4">
+                    <FormField control={form.control} name="department" render={({ field }) => (
+                        <FormItem><FormLabel>Department (Optional)</FormLabel><FormControl><Input placeholder="e.g., Ushering" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                    <FormField control={form.control} name="nextOfKinName" render={({ field }) => (
+                        <FormItem><FormLabel>Next of Kin</FormLabel><FormControl><Input placeholder="e.g., Jane Doe" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                    <FormField control={form.control} name="nextOfKinPhone" render={({ field }) => (
+                        <FormItem><FormLabel>Next of Kin Phone</FormLabel><FormControl><Input placeholder="e.g., 024-765-4321" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2">
+                {isEditing && (
+                  <Button type="button" variant="outline" onClick={handleCancelEdit}>
+                    <X className="mr-2 h-4 w-4" /> Cancel
+                  </Button>
+                )}
+                <Button type="submit">
+                  {isEditing ? 'Update Member' : <><UserPlus className="mr-2 h-4 w-4" /> Add Member</>}
+                </Button>
+              </div>
+            </form>
+          </Form>
         </CardContent>
       </Card>
+
+      {savedMembers.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-headline">Members List</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Membership #</TableHead>
+                  <TableHead>Full Name</TableHead>
+                  <TableHead>Phone</TableHead>
+                  <TableHead>Department</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {savedMembers.map((member, index) => (
+                  <TableRow key={member.id}>
+                    <TableCell className="font-medium">{member.membershipNumber}</TableCell>
+                    <TableCell>{member.fullName}</TableCell>
+                    <TableCell>{member.contactPhone}</TableCell>
+                    <TableCell>{member.department || 'N/A'}</TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="icon" onClick={() => handleEdit(index)}>
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

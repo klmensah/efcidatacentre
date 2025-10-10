@@ -11,19 +11,19 @@ import {
 } from '@/components/ui/sidebar';
 import { Nav } from './nav';
 import { Church } from 'lucide-react';
-import { useIsMobile } from '@/hooks/use-mobile';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const isMobile = useIsMobile();
-  
-  // Get sidebar state from cookie
-  const getInitialSidebarState = () => {
-    if (typeof window === 'undefined') return true;
-    const cookie = document.cookie.split('; ').find(row => row.startsWith('sidebar_state='));
-    return cookie ? cookie.split('=')[1] === 'true' : true;
-  };
-  
-  const [isSidebarOpen, setSidebarOpen] = React.useState(getInitialSidebarState);
+  const [isSidebarOpen, setSidebarOpen] = React.useState(true);
+
+  React.useEffect(() => {
+    const getInitialSidebarState = () => {
+      if (typeof window === 'undefined') return true;
+      const cookie = document.cookie.split('; ').find(row => row.startsWith('sidebar_state='));
+      return cookie ? cookie.split('=')[1] === 'true' : true;
+    };
+    setSidebarOpen(getInitialSidebarState());
+  }, []);
+
 
   return (
     <SidebarProvider defaultOpen={isSidebarOpen} onOpenChange={setSidebarOpen}>

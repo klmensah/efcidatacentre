@@ -26,7 +26,6 @@
         "serviceDate": { "type": "string", "format": "date-time" },
         "serviceType": { "type": "string", "enum": ["sunday_service", "teaching_service", "prayer_service", "all_night_miracle_service", "convention"] },
         "branchId": { "type": "string" },
-        "branch": { "type": "string" },
         "preacher": { "type": "string" },
         "attendance": {
           "type": "object",
@@ -51,7 +50,7 @@
         },
         "remarks": { "type": "string" }
       },
-      "required": ["serviceDate", "serviceType", "branchId", "branch", "preacher", "attendance", "sermon"]
+      "required": ["serviceDate", "serviceType", "branchId", "preacher", "attendance", "sermon"]
     },
     "IncomeRecord": {
         "title": "Income Record",
@@ -154,64 +153,34 @@
     "providers": ["password"]
   },
   "firestore": {
-    "structure": [
-      {
-        "path": "/users/{userId}",
-        "definition": {
-          "entityName": "UserProfile",
-          "schema": { "$ref": "#/entities/UserProfile" },
-          "description": "Stores user profile information, including their role, status, and other details. The 'userId' is the same as the Firebase Auth UID."
-        }
-      },
-      {
-        "path": "/branches/{branchId}/service_data/{serviceDataId}",
-        "definition": {
-          "entityName": "ServiceData",
-          "schema": { "$ref": "#/entities/ServiceData" },
-          "description": "Stores service data for a specific branch."
-        }
-      },
-      {
-        "path": "/branches/{branchId}/income/{incomeId}",
-        "definition": {
-            "entityName": "IncomeRecord",
-            "schema": { "$ref": "#/entities/IncomeRecord"},
-            "description": "Stores income records for a specific branch."
-        }
-      },
-      {
-        "path": "/branches/{branchId}/expenditures/{expenditureId}",
-        "definition": {
-          "entityName": "Expenditure",
-          "schema": { "$ref": "#/entities/Expenditure" },
-          "description": "Stores expenditure logs for a specific branch."
-        }
-      },
-      {
-        "path": "/branches/{branchId}/monthly_contributions/{contributionId}",
-        "definition": {
-          "entityName": "MonthlyContribution",
-          "schema": { "$ref": "#/entities/MonthlyContribution" },
-          "description": "Stores monthly contribution summaries for a specific branch."
-        }
-      },
-      {
-        "path": "/branches/{branchId}/tithers/{titherId}",
-        "definition": {
-          "entityName": "Tither",
-          "schema": { "$ref": "#/entities/Tither" },
-          "description": "Stores tither information for a specific branch."
-        }
-      },
-      {
-        "path": "/branches/{branchId}/members/{memberId}",
-        "definition": {
-          "entityName": "Member",
-          "schema": { "$ref": "#/entities/Member" },
-          "description": "Stores member directory information for a specific branch."
-        }
-      }
-    ]
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Stores user profile information, including their role, status, and other details. The 'userId' is the same as the Firebase Auth UID."
+    },
+    "/branches/{branchId}/service_data/{serviceDataId}": {
+      "schema": { "$ref": "#/entities/ServiceData" },
+      "description": "Stores service data for a specific branch."
+    },
+    "/branches/{branchId}/income/{incomeId}": {
+      "schema": { "$ref": "#/entities/IncomeRecord"},
+      "description": "Stores income records for a specific branch."
+    },
+    "/branches/{branchId}/expenditures/{expenditureId}": {
+      "schema": { "$ref": "#/entities/Expenditure" },
+      "description": "Stores expenditure logs for a specific branch."
+    },
+    "/branches/{branchId}/monthly_contributions/{contributionId}": {
+      "schema": { "$ref": "#/entities/MonthlyContribution" },
+      "description": "Stores monthly contribution summaries for a specific branch."
+    },
+    "/branches/{branchId}/tithers/{titherId}": {
+      "schema": { "$ref": "#/entities/Tither" },
+      "description": "Stores tither information for a specific branch."
+    },
+    "/branches/{branchId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/Member" },
+      "description": "Stores member directory information for a specific branch."
+    }
   },
   "functions": {
     "onUserCreate": {

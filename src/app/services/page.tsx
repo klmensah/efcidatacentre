@@ -58,10 +58,9 @@ const FormSchema = z.object({
   remarks: z.string().optional(),
 });
 
-type ServiceFormValues = z.infer<typeof FormSchema> & { branch?: string };
+type ServiceFormValues = z.infer<typeof FormSchema>;
 
 const defaultFormValues: Partial<ServiceFormValues> = {
-    branch: '',
     preacher: '',
     attendance: {
         male: 0,
@@ -113,11 +112,6 @@ export default function ServicesPage() {
     form.setValue('attendance.total', total);
   }, [male, female, children, form]);
 
-  useEffect(() => {
-    if (profile?.branchName) {
-      form.setValue('branch', profile.branchName);
-    }
-  }, [profile?.branchName, form]);
 
   function handleEdit(record: ServiceData) {
     if (profile?.role === 'admin' || !record.id) return;
@@ -142,9 +136,7 @@ export default function ServicesPage() {
     const recordData = {
         ...data,
         branchId: profile.branchId,
-        branch: profile.branchName,
     };
-    delete recordData.branch;
 
 
     if (isEditing && editingRecord?.id) {
@@ -220,9 +212,7 @@ export default function ServicesPage() {
                                               <SelectItem value="convention">Convention</SelectItem>
                                           </SelectContent></Select><FormMessage /></FormItem>
                                       )} />
-                                      <FormField control={form.control} name="branch" render={({ field }) => (
-                                          <FormItem><FormLabel>Branch</FormLabel><FormControl><Input placeholder="e.g., Headquarters" {...field} readOnly /></FormControl><FormMessage /></FormItem>
-                                      )} />
+                                      <FormItem><FormLabel>Branch</FormLabel><FormControl><Input value={profile?.branchName || ''} readOnly /></FormControl><FormMessage /></FormItem>
                                       <FormField control={form.control} name="preacher" render={({ field }) => (
                                           <FormItem><FormLabel>Preacher</FormLabel><FormControl><Input placeholder="e.g., Rev. John Doe" {...field} /></FormControl><FormMessage /></FormItem>
                                       )} />
@@ -319,7 +309,7 @@ export default function ServicesPage() {
                             {serviceRecords.map((record) => (
                                 <TableRow key={record.id} onDoubleClick={() => handleEdit(record)} className={profile?.role === 'branch' ? "cursor-pointer" : ""}>
                                     <TableCell>{format((record.serviceDate as Timestamp).toDate(), "PPP")}</TableCell>
-                                    {profile?.role === 'admin' && <TableCell>{record.branch}</TableCell>}
+                                    {profile?.role === 'admin' && <TableCell>{(record as any).branchName}</TableCell>}
                                     <TableCell className="capitalize">{record.serviceType.replace(/_/g, " ")}</TableCell>
                                     <TableCell className="font-medium">{record.preacher}</TableCell>
                                     <TableCell className="text-right">{record.attendance.total}</TableCell>
@@ -340,5 +330,3 @@ export default function ServicesPage() {
     </div>
   );
 }
-
-    

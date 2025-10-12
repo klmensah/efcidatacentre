@@ -21,7 +21,7 @@ const ServiceDataTable = ({ data }: { data: ServiceData[] }) => {
         {data.map((row) => (
           <TableRow key={row.id}>
             <TableCell>{format((row.serviceDate as Timestamp).toDate(), 'PPP')}</TableCell>
-            <TableCell>{row.branch}</TableCell>
+            <TableCell>{(row as any).branchName}</TableCell>
             <TableCell className="capitalize">{row.serviceType.replace(/_/g, ' ')}</TableCell>
             <TableCell>{row.preacher}</TableCell>
             <TableCell className="text-right">{row.attendance.total}</TableCell>

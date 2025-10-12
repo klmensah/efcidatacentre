@@ -61,6 +61,7 @@ const FormSchema = z.object({
 type ServiceFormValues = z.infer<typeof FormSchema> & { branch?: string };
 
 const defaultFormValues: Partial<ServiceFormValues> = {
+    branch: '',
     preacher: '',
     attendance: {
         male: 0,

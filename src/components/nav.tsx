@@ -46,10 +46,16 @@ export function Nav() {
   const { profile } = useUser();
   const userRole = profile?.role;
 
+  // For a branch user, only show the relevant items
+  const userNavItems = userRole === 'admin' 
+    ? navItems 
+    : navItems.filter(item => !item.href.startsWith('/admin'));
+
+
   return (
     <>
       <SidebarMenu>
-        {navItems.map((item) => (
+        {userNavItems.map((item) => (
           <SidebarMenuItem key={item.href}>
             <SidebarMenuButton
               asChild

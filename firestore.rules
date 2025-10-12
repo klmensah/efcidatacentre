@@ -1,235 +1,184 @@
 /**
  * @file Firestore Security Rules
- * @description This ruleset enforces a strict user-ownership and role-based access control model for the application.
+ * @description This ruleset enforces a role-based access control system where users can only
+ * access data related to their assigned branch. User profiles are stored under `/users/{userId}`,
+ * and branch-specific data is stored under `/branches/{branchId}`.
  *
  * Data Structure:
- * - /users/{userId}: Stores user profile information. Access is restricted to the owner (the user themselves).
- * - /branches/{branchId}/...: Stores data related to specific branches, including service data, income, expenditures, contributions, tithers and members.
- *   Access to these collections is restricted to users who are part of that branch.
+ * - /users/{userId}: Stores user profile information. Only the user themselves can read/write their profile.
+ * - /branches/{branchId}/...: Stores data related to a specific branch. Only users associated with the branch can access this data.
  *
  * Key Security Decisions:
- * - User profiles can only be read and written by the user themselves.
- * - Listing of user profiles is disallowed to prevent unauthorized data access.
- * - Branch-related data is accessible only to users who belong to that specific branch, based on the 'branchId' field.
- * - The rules prioritize secure authorization over strict data validation in this prototyping phase.
+ * - User profiles are strictly private and accessible only to the user themselves.
+ * - Listing of users is not allowed to prevent information disclosure.
+ * - All branch-related data requires the user to be associated with that branch.
+ * - The rules do not validate the specific contents of the documents outside of the ownership or branchId.
+ *
+ * Denormalization for Authorization:
+ * - The rules rely on the `branchId` field within documents to match the document's location under `/branches/{branchId}`. This allows for efficient security checks without additional reads.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Manages user profile data. Only the user themselves can read or write their profile.
+     * @description Controls access to user profile information.
      * @path /users/{userId}
-     * @allow (get) User with UID 'user123' can read their own profile at /users/user123.
-     * @allow (create) User with UID 'user123' can create their own profile at /users/user123.
-     * @allow (update) User with UID 'user123' can update their own profile at /users/user123.
-     * @allow (delete) User with UID 'user123' can delete their own profile at /users/user123.
-     * @deny (get) User with UID 'user456' cannot read the profile of user 'user123' at /users/user123.
-     * @deny (create) User with UID 'user456' cannot create a profile for user 'user123' at /users/user123.
-     * @deny (update) User with UID 'user456' cannot update the profile of user 'user123' at /users/user123.
-     * @deny (delete) User with UID 'user456' cannot delete the profile of user 'user123' at /users/user123.
-     * @principle Enforces document ownership for all operations.
+     * @allow (get, update, delete) if request.auth.uid == userId
+     * @allow (create) if request.auth.uid == request.resource.data.uid
+     * @deny (get) if request.auth.uid != userId
+     * @deny (update, delete) if request.auth.uid != userId || resource == null
+     * @deny (list) always
+     * @principle Enforces document ownership for user profiles.
      */
     match /users/{userId} {
-      // Helper function to check if the user is signed in
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      // Helper function to check if the user is the owner of the document
       function isOwner(userId) {
         return request.auth.uid == userId;
       }
 
-      // Helper function to check if the user is the existing owner of the document
       function isExistingOwner(userId) {
         return isOwner(userId) && resource != null;
       }
+
       allow get: if isOwner(userId);
-      allow list: if false;
-      allow create: if isSignedIn() && isOwner(userId);
-      allow update: if isExistingOwner(userId);
+      allow list: if false; // Listing users is not permitted
+
+      allow create: if isOwner(userId) && request.resource.data.uid == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.uid == resource.data.uid; //Enforce immutable uid on update
       allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Manages service data for a specific branch. Access is restricted to users belonging to that branch.
+     * @description Controls access to service data for a specific branch.
      * @path /branches/{branchId}/service_data/{serviceDataId}
-     * @allow (get) User with branchId 'branch123' can read service data at /branches/branch123/service_data/service1.
-     * @allow (list) User with branchId 'branch123' can list service data at /branches/branch123/service_data.
-     * @allow (create) User with branchId 'branch123' can create service data at /branches/branch123/service_data/service2.
-     * @allow (update) User with branchId 'branch123' can update service data at /branches/branch123/service_data/service1.
-     * @allow (delete) User with branchId 'branch123' can delete service data at /branches/branch123/service_data/service1.
-     * @deny (get) User with branchId 'branch456' cannot read service data for branch 'branch123'.
-     * @deny (create) User with branchId 'branch456' cannot create service data for branch 'branch123'.
-     * @deny (update) User with branchId 'branch456' cannot update service data for branch 'branch123'.
-     * @deny (delete) User with branchId 'branch456' cannot delete service data for branch 'branch123'.
-     * @principle Restricts access to branch-specific data based on user's branch ID.
+     * @allow (get, list, create, update, delete) if request.auth.uid != null && request.auth.token.branchId == branchId
+     * @deny (create, update, delete) if request.auth.uid == null || request.auth.token.branchId != branchId
+     * @principle Grants access to branch data only to authenticated users of that branch.
      */
     match /branches/{branchId}/service_data/{serviceDataId} {
-        function isBranchMember(branchId) {
-            return request.auth.token.branchId == branchId;
-        }
+      function isBranchUser(branchId) {
+        return request.auth.uid != null && request.auth.token.branchId == branchId;
+      }
 
-        function isExistingBranchMember(branchId) {
-            return isBranchMember(branchId) && resource != null;
-        }
-
-        allow get: if isBranchMember(branchId);
-        allow list: if isBranchMember(branchId);
-        allow create: if isBranchMember(branchId);
-        allow update: if isExistingBranchMember(branchId);
-        allow delete: if isExistingBranchMember(branchId);
+      function isExistingBranchUser(branchId) {
+          return isBranchUser(branchId) && resource != null;
+      }
+      allow get: if isBranchUser(branchId);
+      allow list: if isBranchUser(branchId);
+      allow create: if isBranchUser(branchId) && request.resource.data.branchId == branchId;
+      allow update: if isExistingBranchUser(branchId) && request.resource.data.branchId == branchId; //Enforce immutable branchId on update
+      allow delete: if isExistingBranchUser(branchId);
     }
 
     /**
-     * @description Manages income records for a specific branch. Access is restricted to users belonging to that branch.
+     * @description Controls access to income records for a specific branch.
      * @path /branches/{branchId}/income/{incomeId}
-     *  @allow (get) User with branchId 'branch123' can read income data at /branches/branch123/income/income1.
-     *  @allow (list) User with branchId 'branch123' can list income data at /branches/branch123/income.
-     *  @allow (create) User with branchId 'branch123' can create income data at /branches/branch123/income/income2.
-     *  @allow (update) User with branchId 'branch123' can update income data at /branches/branch123/income/income1.
-     *  @allow (delete) User with branchId 'branch123' can delete income data at /branches/branch123/income/income1.
-     * @deny (get) User with branchId 'branch456' cannot read income data for branch 'branch123'.
-     * @deny (create) User with branchId 'branch456' cannot create income data for branch 'branch123'.
-     * @deny (update) User with branchId 'branch456' cannot update income data for branch 'branch123'.
-     * @deny (delete) User with branchId 'branch456' cannot delete income data for branch 'branch123'.
-     * @principle Restricts access to branch-specific data based on user's branch ID.
+     *  @allow (get, list, create, update, delete) if request.auth.uid != null && request.auth.token.branchId == branchId
+     * @deny (create, update, delete) if request.auth.uid == null || request.auth.token.branchId != branchId
+     * @principle Grants access to income data only to authenticated users of that branch.
      */
     match /branches/{branchId}/income/{incomeId} {
-        function isBranchMember(branchId) {
-            return request.auth.token.branchId == branchId;
-        }
+      function isBranchUser(branchId) {
+        return request.auth.uid != null && request.auth.token.branchId == branchId;
+      }
+      function isExistingBranchUser(branchId) {
+          return isBranchUser(branchId) && resource != null;
+      }
 
-        function isExistingBranchMember(branchId) {
-            return isBranchMember(branchId) && resource != null;
-        }
-
-        allow get: if isBranchMember(branchId);
-        allow list: if isBranchMember(branchId);
-        allow create: if isBranchMember(branchId);
-        allow update: if isExistingBranchMember(branchId);
-        allow delete: if isExistingBranchMember(branchId);
+      allow get: if isBranchUser(branchId);
+      allow list: if isBranchUser(branchId);
+      allow create: if isBranchUser(branchId) && request.resource.data.branchId == branchId;
+      allow update: if isExistingBranchUser(branchId) && request.resource.data.branchId == branchId; //Enforce immutable branchId on update
+      allow delete: if isExistingBranchUser(branchId);
     }
 
     /**
-     * @description Manages expenditure logs for a specific branch. Access is restricted to users belonging to that branch.
+     * @description Controls access to expenditure records for a specific branch.
      * @path /branches/{branchId}/expenditures/{expenditureId}
-     *  @allow (get) User with branchId 'branch123' can read expenditure data at /branches/branch123/expenditures/exp1.
-     *  @allow (list) User with branchId 'branch123' can list expenditure data at /branches/branch123/expenditures.
-     *  @allow (create) User with branchId 'branch123' can create expenditure data at /branches/branch123/expenditures/exp2.
-     *  @allow (update) User with branchId 'branch123' can update expenditure data at /branches/branch123/expenditures/exp1.
-     *  @allow (delete) User with branchId 'branch123' can delete expenditure data at /branches/branch123/expenditures/exp1.
-     * @deny (get) User with branchId 'branch456' cannot read expenditure data for branch 'branch123'.
-     * @deny (create) User with branchId 'branch456' cannot create expenditure data for branch 'branch123'.
-     * @deny (update) User with branchId 'branch456' cannot update expenditure data for branch 'branch123'.
-     * @deny (delete) User with branchId 'branch456' cannot delete expenditure data for branch 'branch123'.
-     * @principle Restricts access to branch-specific data based on user's branch ID.
+     * @allow (get, list, create, update, delete) if request.auth.uid != null && request.auth.token.branchId == branchId
+     * @deny (create, update, delete) if request.auth.uid == null || request.auth.token.branchId != branchId
+     * @principle Grants access to expenditure data only to authenticated users of that branch.
      */
     match /branches/{branchId}/expenditures/{expenditureId} {
-        function isBranchMember(branchId) {
-            return request.auth.token.branchId == branchId;
-        }
+      function isBranchUser(branchId) {
+        return request.auth.uid != null && request.auth.token.branchId == branchId;
+      }
 
-        function isExistingBranchMember(branchId) {
-            return isBranchMember(branchId) && resource != null;
-        }
+      function isExistingBranchUser(branchId) {
+          return isBranchUser(branchId) && resource != null;
+      }
 
-        allow get: if isBranchMember(branchId);
-        allow list: if isBranchMember(branchId);
-        allow create: if isBranchMember(branchId);
-        allow update: if isExistingBranchMember(branchId);
-        allow delete: if isExistingBranchMember(branchId);
+      allow get: if isBranchUser(branchId);
+      allow list: if isBranchUser(branchId);
+      allow create: if isBranchUser(branchId) && request.resource.data.branchId == branchId;
+      allow update: if isExistingBranchUser(branchId) && request.resource.data.branchId == branchId; //Enforce immutable branchId on update
+      allow delete: if isExistingBranchUser(branchId);
     }
 
     /**
-     * @description Manages monthly contribution summaries for a specific branch. Access is restricted to users belonging to that branch.
+     * @description Controls access to monthly contribution records for a specific branch.
      * @path /branches/{branchId}/monthly_contributions/{contributionId}
-     *  @allow (get) User with branchId 'branch123' can read contribution data at /branches/branch123/monthly_contributions/contrib1.
-     *  @allow (list) User with branchId 'branch123' can list contribution data at /branches/branch123/monthly_contributions.
-     *  @allow (create) User with branchId 'branch123' can create contribution data at /branches/branch123/monthly_contributions/contrib2.
-     *  @allow (update) User with branchId 'branch123' can update contribution data at /branches/branch123/monthly_contributions/contrib1.
-     *  @allow (delete) User with branchId 'branch123' can delete contribution data at /branches/branch123/monthly_contributions/contrib1.
-     * @deny (get) User with branchId 'branch456' cannot read contribution data for branch 'branch123'.
-     * @deny (create) User with branchId 'branch456' cannot create contribution data for branch 'branch123'.
-     * @deny (update) User with branchId 'branch456' cannot update contribution data for branch 'branch123'.
-     * @deny (delete) User with branchId 'branch456' cannot delete contribution data for branch 'branch123'.
-     * @principle Restricts access to branch-specific data based on user's branch ID.
+     * @allow (get, list, create, update, delete) if request.auth.uid != null && request.auth.token.branchId == branchId
+     * @deny (create, update, delete) if request.auth.uid == null || request.auth.token.branchId != branchId
+     * @principle Grants access to monthly contribution data only to authenticated users of that branch.
      */
     match /branches/{branchId}/monthly_contributions/{contributionId} {
-        function isBranchMember(branchId) {
-            return request.auth.token.branchId == branchId;
-        }
+      function isBranchUser(branchId) {
+        return request.auth.uid != null && request.auth.token.branchId == branchId;
+      }
+      function isExistingBranchUser(branchId) {
+          return isBranchUser(branchId) && resource != null;
+      }
 
-        function isExistingBranchMember(branchId) {
-            return isBranchMember(branchId) && resource != null;
-        }
-
-        allow get: if isBranchMember(branchId);
-        allow list: if isBranchMember(branchId);
-        allow create: if isBranchMember(branchId);
-        allow update: if isExistingBranchMember(branchId);
-        allow delete: if isExistingBranchMember(branchId);
+      allow get: if isBranchUser(branchId);
+      allow list: if isBranchUser(branchId);
+      allow create: if isBranchUser(branchId) && request.resource.data.branchId == branchId;
+      allow update: if isExistingBranchUser(branchId) && request.resource.data.branchId == branchId; //Enforce immutable branchId on update
+      allow delete: if isExistingBranchUser(branchId);
     }
 
     /**
-     * @description Manages tither information for a specific branch. Access is restricted to users belonging to that branch.
+     * @description Controls access to tither records for a specific branch.
      * @path /branches/{branchId}/tithers/{titherId}
-     *  @allow (get) User with branchId 'branch123' can read tither data at /branches/branch123/tithers/tither1.
-     *  @allow (list) User with branchId 'branch123' can list tither data at /branches/branch123/tithers.
-     *  @allow (create) User with branchId 'branch123' can create tither data at /branches/branch123/tithers/tither2.
-     *  @allow (update) User with branchId 'branch123' can update tither data at /branches/branch123/tithers/tither1.
-     *  @allow (delete) User with branchId 'branch123' can delete tither data at /branches/branch123/tithers/tither1.
-     * @deny (get) User with branchId 'branch456' cannot read tither data for branch 'branch123'.
-     * @deny (create) User with branchId 'branch456' cannot create tither data for branch 'branch123'.
-     * @deny (update) User with branchId 'branch456' cannot update tither data for branch 'branch123'.
-     * @deny (delete) User with branchId 'branch456' cannot delete tither data for branch 'branch123'.
-     * @principle Restricts access to branch-specific data based on user's branch ID.
+     *  @allow (get, list, create, update, delete) if request.auth.uid != null && request.auth.token.branchId == branchId
+     * @deny (create, update, delete) if request.auth.uid == null || request.auth.token.branchId != branchId
+     * @principle Grants access to tither data only to authenticated users of that branch.
      */
     match /branches/{branchId}/tithers/{titherId} {
-        function isBranchMember(branchId) {
-            return request.auth.token.branchId == branchId;
-        }
+      function isBranchUser(branchId) {
+        return request.auth.uid != null && request.auth.token.branchId == branchId;
+      }
+      function isExistingBranchUser(branchId) {
+          return isBranchUser(branchId) && resource != null;
+      }
 
-        function isExistingBranchMember(branchId) {
-            return isBranchMember(branchId) && resource != null;
-        }
-
-        allow get: if isBranchMember(branchId);
-        allow list: if isBranchMember(branchId);
-        allow create: if isBranchMember(branchId);
-        allow update: if isExistingBranchMember(branchId);
-        allow delete: if isExistingBranchMember(branchId);
+      allow get: if isBranchUser(branchId);
+      allow list: if isBranchUser(branchId);
+      allow create: if isBranchUser(branchId) && request.resource.data.branchId == branchId;
+      allow update: if isExistingBranchUser(branchId) && request.resource.data.branchId == branchId; //Enforce immutable branchId on update
+      allow delete: if isExistingBranchUser(branchId);
     }
 
     /**
-     * @description Manages member directory information for a specific branch. Access is restricted to users belonging to that branch.
+     * @description Controls access to member records for a specific branch.
      * @path /branches/{branchId}/members/{memberId}
-     *  @allow (get) User with branchId 'branch123' can read member data at /branches/branch123/members/member1.
-     *  @allow (list) User with branchId 'branch123' can list member data at /branches/branch123/members.
-     *  @allow (create) User with branchId 'branch123' can create member data at /branches/branch123/members/member2.
-     *  @allow (update) User with branchId 'branch123' can update member data at /branches/branch123/members/member1.
-     *  @allow (delete) User with branchId 'branch123' can delete member data at /branches/branch123/members/member1.
-     * @deny (get) User with branchId 'branch456' cannot read member data for branch 'branch123'.
-     * @deny (create) User with branchId 'branch456' cannot create member data for branch 'branch123'.
-     * @deny (update) User with branchId 'branch456' cannot update member data for branch 'branch123'.
-     * @deny (delete) User with branchId 'branch456' cannot delete member data for branch 'branch123'.
-     * @principle Restricts access to branch-specific data based on user's branch ID.
+     * @allow (get, list, create, update, delete) if request.auth.uid != null && request.auth.token.branchId == branchId
+     * @deny (create, update, delete) if request.auth.uid == null || request.auth.token.branchId != branchId
+     * @principle Grants access to member data only to authenticated users of that branch.
      */
     match /branches/{branchId}/members/{memberId} {
-        function isBranchMember(branchId) {
-            return request.auth.token.branchId == branchId;
-        }
+      function isBranchUser(branchId) {
+        return request.auth.uid != null && request.auth.token.branchId == branchId;
+      }
+      function isExistingBranchUser(branchId) {
+          return isBranchUser(branchId) && resource != null;
+      }
 
-        function isExistingBranchMember(branchId) {
-            return isBranchMember(branchId) && resource != null;
-        }
-
-        allow get: if isBranchMember(branchId);
-        allow list: if isBranchMember(branchId);
-        allow create: if isBranchMember(branchId);
-        allow update: if isExistingBranchMember(branchId);
-        allow delete: if isExistingBranchMember(branchId);
+      allow get: if isBranchUser(branchId);
+      allow list: if isBranchUser(branchId);
+      allow create: if isBranchUser(branchId) && request.resource.data.branchId == branchId;
+      allow update: if isExistingBranchUser(branchId) && request.resource.data.branchId == branchId; //Enforce immutable branchId on update
+      allow delete: if isExistingBranchUser(branchId);
     }
   }
 }

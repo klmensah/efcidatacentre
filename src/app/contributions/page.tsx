@@ -60,9 +60,13 @@ export default function ContributionsPage() {
   });
 
   const contributionRecordsQuery = useMemoFirebase(() => {
-    if (!firestore || !profile?.branchId) return null;
+    if (!firestore) return null;
+    if (profile?.role === 'admin') {
+      return query(collection(firestore, 'monthly_contributions'));
+    }
+    if (!profile?.branchId) return null;
     return collection(firestore, 'branches', profile.branchId, 'monthly_contributions');
-  }, [firestore, profile?.branchId]);
+  }, [firestore, profile?.branchId, profile?.role]);
 
   const { data: contributionRecords, isLoading: isLoadingRecords } = useCollection<MonthlyContribution>(contributionRecordsQuery);
 
@@ -301,6 +305,7 @@ export default function ContributionsPage() {
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Month/Year</TableHead>
+                                {profile?.role === 'admin' && <TableHead>Branch</TableHead>}
                                 <TableHead>Deposited By</TableHead>
                                 <TableHead className="text-right">Amount</TableHead>
                                 <TableHead>Deposit Date</TableHead>
@@ -311,6 +316,7 @@ export default function ContributionsPage() {
                             {contributionRecords.map((record) => (
                                 <TableRow key={record.id} onDoubleClick={() => handleEdit(record)} className={profile?.role === 'branch' ? "cursor-pointer" : ""}>
                                     <TableCell>{format((record.monthYear as Timestamp).toDate(), "MMMM yyyy")}</TableCell>
+                                    {profile?.role === 'admin' && <TableCell>{(record as any).branch}</TableCell>}
                                     <TableCell className="font-medium">{record.depositedBy}</TableCell>
                                     <TableCell className="text-right">GH₵{record.contributionAmount.toFixed(2)}</TableCell>
                                     <TableCell>{format((record.depositDate as Timestamp).toDate(), "PPP")}</TableCell>

@@ -1,6 +1,6 @@
 
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -32,7 +32,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, addDoc, doc, updateDoc, Timestamp } from 'firebase/firestore';
+import { collection, addDoc, doc, updateDoc, Timestamp, query } from 'firebase/firestore';
 import { ServiceData } from '@/lib/types';
 import { Loader2 } from 'lucide-react';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -93,9 +93,13 @@ export default function ServicesPage() {
   const isEditing = editingRecord !== null;
 
   const serviceRecordsQuery = useMemoFirebase(() => {
-      if (!firestore || !profile?.branchId) return null;
+      if (!firestore) return null;
+      if (profile?.role === 'admin') {
+        return query(collection(firestore, 'service_data'));
+      }
+      if (!profile?.branchId) return null;
       return collection(firestore, 'branches', profile.branchId, 'service_data');
-  }, [firestore, profile?.branchId]);
+  }, [firestore, profile?.branchId, profile?.role]);
 
   const { data: serviceRecords, isLoading: isLoadingRecords } = useCollection<ServiceData>(serviceRecordsQuery);
 
@@ -303,6 +307,7 @@ export default function ServicesPage() {
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Service Date</TableHead>
+                                {profile?.role === 'admin' && <TableHead>Branch</TableHead>}
                                 <TableHead>Service Type</TableHead>
                                 <TableHead>Preacher</TableHead>
                                 <TableHead className="text-right">Total Attendance</TableHead>
@@ -313,6 +318,7 @@ export default function ServicesPage() {
                             {serviceRecords.map((record) => (
                                 <TableRow key={record.id} onDoubleClick={() => handleEdit(record)} className={profile?.role === 'branch' ? "cursor-pointer" : ""}>
                                     <TableCell>{format((record.serviceDate as Timestamp).toDate(), "PPP")}</TableCell>
+                                    {profile?.role === 'admin' && <TableCell>{record.branch}</TableCell>}
                                     <TableCell className="capitalize">{record.serviceType.replace(/_/g, " ")}</TableCell>
                                     <TableCell className="font-medium">{record.preacher}</TableCell>
                                     <TableCell className="text-right">{record.attendance.total}</TableCell>

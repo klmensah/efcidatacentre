@@ -23,7 +23,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, addDoc, doc, updateDoc, Timestamp } from 'firebase/firestore';
+import { collection, addDoc, doc, updateDoc, Timestamp, query } from 'firebase/firestore';
 import { Member } from '@/lib/types';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -70,9 +70,13 @@ export default function MembersPage() {
   });
 
   const membersQuery = useMemoFirebase(() => {
-    if (!firestore || !profile?.branchId) return null;
+    if (!firestore) return null;
+    if (profile?.role === 'admin') {
+      return query(collection(firestore, 'members'));
+    }
+    if (!profile?.branchId) return null;
     return collection(firestore, 'branches', profile.branchId, 'members');
-  }, [firestore, profile?.branchId]);
+  }, [firestore, profile?.branchId, profile?.role]);
 
   const { data: members, isLoading: isLoadingRecords } = useCollection<Member>(membersQuery);
 
@@ -277,6 +281,7 @@ export default function MembersPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Membership #</TableHead>
+                   {profile?.role === 'admin' && <TableHead>Branch</TableHead>}
                   <TableHead>Full Name</TableHead>
                   <TableHead>Phone</TableHead>
                   <TableHead>Department</TableHead>
@@ -287,6 +292,7 @@ export default function MembersPage() {
                 {filteredMembers.map((member) => (
                   <TableRow key={member.id} onDoubleClick={() => handleEdit(member)} className={profile?.role === 'branch' ? "cursor-pointer" : ""}>
                     <TableCell className="font-medium">{member.membershipNumber}</TableCell>
+                    {profile?.role === 'admin' && <TableCell>{(member as any).branch}</TableCell>}
                     <TableCell>{member.fullName}</TableCell>
                     <TableCell>{member.contact.phone}</TableCell>
                     <TableCell>{member.department || 'N/A'}</TableCell>

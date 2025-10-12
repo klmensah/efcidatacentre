@@ -1,6 +1,6 @@
 
 'use client';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -31,7 +31,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, addDoc, doc, updateDoc, Timestamp } from 'firebase/firestore';
+import { collection, addDoc, doc, updateDoc, Timestamp, query } from 'firebase/firestore';
 import { Expenditure } from '@/lib/types';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -71,9 +71,13 @@ export default function ExpendituresPage() {
   });
 
   const expenditureRecordsQuery = useMemoFirebase(() => {
-    if (!firestore || !profile?.branchId) return null;
+    if (!firestore) return null;
+    if (profile?.role === 'admin') {
+        return query(collection(firestore, 'expenditures'));
+    }
+    if (!profile?.branchId) return null;
     return collection(firestore, 'branches', profile.branchId, 'expenditures');
-  }, [firestore, profile?.branchId]);
+  }, [firestore, profile?.branchId, profile?.role]);
 
   const { data: expenditureRecords, isLoading: isLoadingRecords } = useCollection<Expenditure>(expenditureRecordsQuery);
 
@@ -296,6 +300,7 @@ export default function ExpendituresPage() {
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Payment Date</TableHead>
+                                 {profile?.role === 'admin' && <TableHead>Branch</TableHead>}
                                 <TableHead>Description</TableHead>
                                 <TableHead>Type</TableHead>
                                 <TableHead className="text-right">Amount</TableHead>
@@ -306,6 +311,7 @@ export default function ExpendituresPage() {
                             {expenditureRecords.map((record) => (
                                 <TableRow key={record.id} onDoubleClick={() => handleEdit(record)} className={profile?.role === 'branch' ? "cursor-pointer" : ""}>
                                     <TableCell>{format((record.paymentDate as Timestamp).toDate(), "PPP")}</TableCell>
+                                    {profile?.role === 'admin' && <TableCell>{(record as any).branch}</TableCell>}
                                     <TableCell className="font-medium">{record.description}</TableCell>
                                     <TableCell className="capitalize">{record.expenditureType.replace(/_/g, " ")}</TableCell>
                                     <TableCell className="text-right">GH₵{record.amount.toFixed(2)}</TableCell>

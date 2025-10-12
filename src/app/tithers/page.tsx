@@ -24,7 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Combobox } from '@/components/ui/combobox';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, addDoc, doc, updateDoc, Timestamp } from 'firebase/firestore';
+import { collection, addDoc, doc, updateDoc, Timestamp, query } from 'firebase/firestore';
 import { Tither, Member } from '@/lib/types';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -56,9 +56,13 @@ export default function TithersPage() {
   });
 
   const tithersQuery = useMemoFirebase(() => {
-    if (!firestore || !profile?.branchId) return null;
+    if (!firestore) return null;
+    if (profile?.role === 'admin') {
+      return query(collection(firestore, 'tithers'));
+    }
+    if (!profile?.branchId) return null;
     return collection(firestore, 'branches', profile.branchId, 'tithers');
-  }, [firestore, profile?.branchId]);
+  }, [firestore, profile?.branchId, profile?.role]);
 
   const { data: tithers, isLoading: isLoadingTithers } = useCollection<Tither>(tithersQuery);
 
@@ -249,8 +253,8 @@ export default function TithersPage() {
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Date</TableHead>
+                                    {profile?.role === 'admin' && <TableHead>Branch</TableHead>}
                                     <TableHead>Name</TableHead>
-
                                     <TableHead className="text-right">Amount</TableHead>
                                     {profile?.role === 'branch' && <TableHead className='text-right'>Actions</TableHead>}
                                 </TableRow>
@@ -259,6 +263,7 @@ export default function TithersPage() {
                                 {tithers.map((tither) => (
                                     <TableRow key={tither.id} onDoubleClick={() => handleEdit(tither)} className={profile?.role === 'branch' ? "cursor-pointer" : ""}>
                                         <TableCell>{format((tither.date as Timestamp).toDate(), "PPP")}</TableCell>
+                                        {profile?.role === 'admin' && <TableCell>{(tither as any).branch}</TableCell>}
                                         <TableCell className="font-medium">{tither.name}</TableCell>
                                         <TableCell className="text-right">GH₵{tither.amount.toFixed(2)}</TableCell>
                                         {profile?.role === 'branch' && (

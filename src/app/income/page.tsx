@@ -79,9 +79,13 @@ export default function IncomePage() {
   });
 
   const incomeRecordsQuery = useMemoFirebase(() => {
-    if (!firestore || !profile?.branchId) return null;
+    if (!firestore) return null;
+    if (profile?.role === 'admin') {
+      return collection(firestore, 'income');
+    }
+    if (!profile?.branchId) return null;
     return collection(firestore, 'branches', profile.branchId, 'income');
-  }, [firestore, profile?.branchId]);
+  }, [firestore, profile?.branchId, profile?.role]);
 
   const { data: incomeRecords, isLoading: isLoadingRecords } = useCollection<IncomeRecord>(incomeRecordsQuery);
 
@@ -473,6 +477,7 @@ export default function IncomePage() {
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Service Date</TableHead>
+                                {profile?.role === 'admin' && <TableHead>Branch</TableHead>}
                                 <TableHead>Service Type</TableHead>
                                 <TableHead className="text-right">Total Income</TableHead>
                                 <TableHead>Payment Method</TableHead>
@@ -483,6 +488,7 @@ export default function IncomePage() {
                             {incomeRecords.map((record) => (
                                 <TableRow key={record.id} onDoubleClick={() => handleEdit(record)} className={profile?.role === 'branch' ? "cursor-pointer" : ""}>
                                     <TableCell>{format((record.serviceDate as Timestamp).toDate(), "PPP")}</TableCell>
+                                    {profile?.role === 'admin' && <TableCell>{(record as any).branch}</TableCell>}
                                     <TableCell className="capitalize">{record.serviceType.replace(/_/g, " ")}</TableCell>
                                     <TableCell className="text-right">GH₵{totalIncomeForRecord(record).toFixed(2)}</TableCell>
                                     <TableCell className="capitalize">{record.paymentMethod.replace(/_/g, " ")}</TableCell>

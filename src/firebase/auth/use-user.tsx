@@ -41,67 +41,47 @@ export const useUser = () => {
 
       const userRef = doc(firestore, 'users', firebaseUser.uid);
 
-      try {
-        const userDoc = await getDoc(userRef);
+      // Use a single setDoc with merge to handle both creation and updates.
+      // This is more robust than getDoc followed by setDoc/updateDoc.
+      const branchName = localStorage.getItem('branchName');
+      const displayName = localStorage.getItem('displayName');
+      const isAdminByEmail = process.env.NEXT_PUBLIC_ADMIN_EMAIL === firebaseUser.email;
 
-        if (!userDoc.exists()) {
-            const isAdminByEmail = process.env.NEXT_PUBLIC_ADMIN_EMAIL === firebaseUser.email;
-            
-            // These values are temporarily stored during the signup process
-            const branchName = localStorage.getItem('branchName') || 'Default Branch';
-            const displayName = localStorage.getItem('displayName') || firebaseUser.displayName;
-            const branchId = branchName.toLowerCase().replace(/\s+/g, '-');
+      let profileData: Partial<UserProfile> = {
+        lastLoginAt: serverTimestamp(),
+      };
 
-            const newUserProfile: UserProfile = {
-                uid: firebaseUser.uid,
-                email: firebaseUser.email,
-                displayName: displayName,
-                photoURL: firebaseUser.photoURL,
-                branchName: isAdminByEmail ? 'Admin' : branchName,
-                branchId: isAdminByEmail ? 'admin' : branchId,
-                role: isAdminByEmail ? 'admin' : 'branch',
-                status: isAdminByEmail ? 'approved' : 'pending',
-                createdAt: serverTimestamp(),
-                lastLoginAt: serverTimestamp(),
-            };
-
-            // Clear the temporary storage
-            localStorage.removeItem('branchName');
-            localStorage.removeItem('displayName');
-
-            setDoc(userRef, newUserProfile, { merge: true })
-              .catch((serverError) => {
-                  const permissionError = new FirestorePermissionError({
-                      path: userRef.path,
-                      operation: 'create',
-                      requestResourceData: newUserProfile,
-                  });
-                  errorEmitter.emit('permission-error', permissionError);
-              });
-        } else {
-            const updateData = { lastLoginAt: serverTimestamp() };
-            // Use setDoc with merge:true instead of updateDoc to avoid errors if the doc doesn't exist
-            setDoc(userRef, updateData, { merge: true })
-              .catch((serverError) => {
-                  const permissionError = new FirestorePermissionError({
-                      path: userRef.path,
-                      operation: 'update',
-                      requestResourceData: updateData,
-                  });
-                  errorEmitter.emit('permission-error', permissionError);
-              });
-        }
-      } catch (e) {
-        if (e instanceof Error && (e as any).code === 'permission-denied') {
-          const permissionError = new FirestorePermissionError({
-              path: userRef.path,
-              operation: 'get',
-          });
-          errorEmitter.emit('permission-error', permissionError);
-        } else {
-            console.error("An unexpected error occurred while handling user data:", e);
-        }
+      // If this is the first sign-in (detected by localStorage items from sign-up page),
+      // populate the full profile.
+      if (branchName && displayName) {
+          const branchId = branchName.toLowerCase().replace(/\s+/g, '-');
+          profileData = {
+              ...profileData,
+              uid: firebaseUser.uid,
+              email: firebaseUser.email,
+              displayName: displayName,
+              photoURL: firebaseUser.photoURL,
+              branchName: isAdminByEmail ? 'Admin' : branchName,
+              branchId: isAdminByEmail ? 'admin' : branchId,
+              role: isAdminByEmail ? 'admin' : 'branch',
+              status: isAdminByEmail ? 'approved' : 'pending',
+              createdAt: serverTimestamp(),
+          };
+          
+          // Clear the temporary storage after using it
+          localStorage.removeItem('branchName');
+          localStorage.removeItem('displayName');
       }
+
+      setDoc(userRef, profileData, { merge: true })
+        .catch((serverError) => {
+            const permissionError = new FirestorePermissionError({
+                path: userRef.path,
+                operation: 'write', // Use 'write' for setDoc with merge
+                requestResourceData: profileData,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        });
     };
 
     if (user && !isUserLoading) {

@@ -58,7 +58,7 @@ const FormSchema = z.object({
   remarks: z.string().optional(),
 });
 
-type ServiceFormValues = z.infer<typeof FormSchema>;
+type ServiceFormValues = z.infer<typeof FormSchema> & { branch?: string };
 
 const defaultFormValues: Partial<ServiceFormValues> = {
     preacher: '',
@@ -132,13 +132,15 @@ export default function ServicesPage() {
   }
 
   function onSubmit(data: ServiceFormValues) {
-    if (!firestore || !profile?.branchId) return;
+    if (!firestore || !profile?.branchId || !profile?.branchName) return;
 
-    const recordData: Omit<ServiceData, 'id'> = {
+    const recordData = {
         ...data,
         branchId: profile.branchId,
-        branch: profile.branchName || 'Unknown',
+        branch: profile.branchName,
     };
+    delete recordData.branch;
+
 
     if (isEditing && editingRecord?.id) {
         const docRef = doc(firestore, 'branches', profile.branchId, 'service_data', editingRecord.id);

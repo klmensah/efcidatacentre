@@ -3,8 +3,6 @@ export type Sermon = {
   title: string;
   anchorScripture: string;
   summary: string;
-  aiSummary?: string;
-  aiActionItems?: string[];
 };
 
 export type ServiceData = {
@@ -12,6 +10,7 @@ export type ServiceData = {
   serviceDate: any; // Can be Timestamp or string
   serviceType: 'sunday_service' | 'teaching_service' | 'prayer_service' | 'all_night_miracle_service' | 'convention';
   branchId: string;
+  branch: string;
   preacher: string;
   attendance: {
     male: number;

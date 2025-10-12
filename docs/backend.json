@@ -10,32 +10,148 @@
         "displayName": { "type": "string", "description": "The user's display name." },
         "photoURL": { "type": "string", "format": "uri", "description": "URL to the user's profile picture." },
         "branchName": { "type": "string", "description": "The name of the user's branch." },
+        "branchId": { "type": "string", "description": "The unique ID for the user's branch." },
         "role": { "type": "string", "enum": ["admin", "branch"], "description": "The user's role in the application." },
         "status": { "type": "string", "enum": ["pending", "approved", "rejected"], "description": "The user's account status." },
         "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of when the user was created." },
         "lastLoginAt": { "type": "string", "format": "date-time", "description": "Timestamp of the user's last login." }
       },
-      "required": ["uid", "email", "role", "status", "createdAt"]
+      "required": ["uid", "email", "role", "status", "createdAt", "branchId", "branchName"]
     },
-    "Branch": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Branch",
+    "ServiceData": {
+      "title": "Service Data",
+      "description": "Records details for a single church service.",
       "type": "object",
-      "description": "Represents a branch within the EFCI Data Centre system.",
       "properties": {
-        "id": { "type": "string", "description": "Unique identifier for the Branch entity." },
-        "name": { "type": "string", "description": "Name of the branch." },
-        "location": { "type": "string", "description": "Physical location of the branch." }
+        "serviceDate": { "type": "string", "format": "date-time" },
+        "serviceType": { "type": "string", "enum": ["sunday_service", "teaching_service", "prayer_service", "all_night_miracle_service", "convention"] },
+        "branchId": { "type": "string" },
+        "branch": { "type": "string" },
+        "preacher": { "type": "string" },
+        "attendance": {
+          "type": "object",
+          "properties": {
+            "male": { "type": "number" },
+            "female": { "type": "number" },
+            "children": { "type": "number" },
+            "firstTimers": { "type": "number" },
+            "salvationDecisions": { "type": "number" },
+            "total": { "type": "number" }
+          },
+          "required": ["male", "female", "children", "firstTimers", "salvationDecisions", "total"]
+        },
+        "sermon": {
+          "type": "object",
+          "properties": {
+            "title": { "type": "string" },
+            "anchorScripture": { "type": "string" },
+            "summary": { "type": "string" }
+          },
+          "required": ["title", "anchorScripture", "summary"]
+        },
+        "remarks": { "type": "string" }
       },
-      "required": ["id", "name", "location"]
+      "required": ["serviceDate", "serviceType", "branchId", "branch", "preacher", "attendance", "sermon"]
+    },
+    "IncomeRecord": {
+        "title": "Income Record",
+        "description": "Records all income details from a single service.",
+        "type": "object",
+        "properties": {
+            "branchId": { "type": "string" },
+            "serviceDate": { "type": "string", "format": "date-time" },
+            "serviceType": { "type": "string", "enum": ["sunday_service", "teaching_service", "prayer_service", "all_night_miracle_service", "convention"] },
+            "firstOffering": { "type": "number" },
+            "secondOffering": { "type": "number" },
+            "childrenOffering": { "type": "number" },
+            "tithes": { "type": "number" },
+            "covenantOffering": { "type": "number" },
+            "thanksgivingOffering": { "type": "number" },
+            "specialDonations": { "type": "number" },
+            "depositDate": { "type": "string", "format": "date-time" },
+            "paymentMethod": { "type": "string", "enum": ["cash", "bank_transfer", "cheque", "momo_transfer"] },
+            "paymentReference": { "type": "string" }
+        },
+        "required": ["branchId", "serviceDate", "serviceType", "firstOffering", "secondOffering", "childrenOffering", "tithes", "covenantOffering", "thanksgivingOffering", "specialDonations", "depositDate", "paymentMethod"]
+    },
+    "Expenditure": {
+      "title": "Expenditure",
+      "description": "Logs expenditures for a branch.",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string" },
+        "expenditureType": { "type": "string", "enum": ["equipment", "light_bill", "water_bill", "decor", "salaries", "maintenance", "miscellaneous", "other"] },
+        "approvalDate": { "type": "string", "format": "date-time" },
+        "amount": { "type": "number" },
+        "description": { "type": "string" },
+        "receiptNumber": { "type": "string" },
+        "paymentDate": { "type": "string", "format": "date-time" },
+        "approvedBy": { "type": "string" },
+        "remarks": { "type": "string" }
+      },
+      "required": ["branchId", "expenditureType", "approvalDate", "amount", "description", "paymentDate", "approvedBy"]
+    },
+    "MonthlyContribution": {
+      "title": "Monthly Contribution",
+      "description": "Calculates and records monthly contribution summaries.",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string" },
+        "monthYear": { "type": "string", "format": "date-time" },
+        "totalIncome": { "type": "number" },
+        "contributionAmount": { "type": "number" },
+        "depositDate": { "type": "string", "format": "date-time" },
+        "receiptNumber": { "type": "string" },
+        "depositedBy": { "type": "string" }
+      },
+      "required": ["branchId", "monthYear", "totalIncome", "contributionAmount", "depositDate", "receiptNumber", "depositedBy"]
+    },
+    "Tither": {
+      "title": "Tither",
+      "description": "Maintains a list of tithers.",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "name": { "type": "string" },
+        "amount": { "type": "number" }
+      },
+      "required": ["branchId", "date", "name", "amount"]
+    },
+    "Member": {
+      "title": "Member",
+      "description": "Maintains a comprehensive member directory.",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string" },
+        "membershipNumber": { "type": "string" },
+        "fullName": { "type": "string" },
+        "address": { "type": "string" },
+        "dateOfBirth": { "type": "string", "format": "date-time" },
+        "contact": {
+          "type": "object",
+          "properties": {
+            "phone": { "type": "string" },
+            "email": { "type": "string" }
+          },
+          "required": ["phone"]
+        },
+        "nextOfKin": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string" },
+            "phone": { "type": "string" }
+          },
+          "required": ["name", "phone"]
+        },
+        "department": { "type": "string" },
+        "passportPhotoUrl": { "type": "string", "format": "uri" }
+      },
+      "required": ["branchId", "membershipNumber", "fullName", "address", "dateOfBirth", "contact", "nextOfKin"]
     }
   },
   "auth": {
-    "providers": [
-      "password",
-      "anonymous",
-      "google.com"
-    ]
+    "providers": ["password"]
   },
   "firestore": {
     "structure": [
@@ -43,39 +159,31 @@
         "path": "/users/{userId}",
         "definition": {
           "entityName": "UserProfile",
-          "schema": { "$ref": "#/backend/entities/UserProfile" },
+          "schema": { "$ref": "#/entities/UserProfile" },
           "description": "Stores user profile information, including their role, status, and other details. The 'userId' is the same as the Firebase Auth UID."
-        }
-      },
-      {
-        "path": "/branches/{branchId}",
-        "definition": {
-          "entityName": "Branch",
-          "schema": { "$ref": "#/backend/entities/Branch" },
-          "description": "Stores branch information. The 'branchId' is used to scope user data and restrict access."
         }
       },
       {
         "path": "/branches/{branchId}/service_data/{serviceDataId}",
         "definition": {
           "entityName": "ServiceData",
-          "schema": { "$ref": "#/backend/entities/ServiceData" },
+          "schema": { "$ref": "#/entities/ServiceData" },
           "description": "Stores service data for a specific branch."
         }
       },
       {
-        "path": "/branches/{branchId}/sermons/{sermonId}",
+        "path": "/branches/{branchId}/income/{incomeId}",
         "definition": {
-          "entityName": "Sermon",
-          "schema": { "$ref": "#/backend/entities/Sermon" },
-          "description": "Stores sermon logs for a specific branch."
+            "entityName": "IncomeRecord",
+            "schema": { "$ref": "#/entities/IncomeRecord"},
+            "description": "Stores income records for a specific branch."
         }
       },
       {
         "path": "/branches/{branchId}/expenditures/{expenditureId}",
         "definition": {
           "entityName": "Expenditure",
-          "schema": { "$ref": "#/backend/entities/Expenditure" },
+          "schema": { "$ref": "#/entities/Expenditure" },
           "description": "Stores expenditure logs for a specific branch."
         }
       },
@@ -83,7 +191,7 @@
         "path": "/branches/{branchId}/monthly_contributions/{contributionId}",
         "definition": {
           "entityName": "MonthlyContribution",
-          "schema": { "$ref": "#/backend/entities/MonthlyContribution" },
+          "schema": { "$ref": "#/entities/MonthlyContribution" },
           "description": "Stores monthly contribution summaries for a specific branch."
         }
       },
@@ -91,7 +199,7 @@
         "path": "/branches/{branchId}/tithers/{titherId}",
         "definition": {
           "entityName": "Tither",
-          "schema": { "$ref": "#/backend/entities/Tither" },
+          "schema": { "$ref": "#/entities/Tither" },
           "description": "Stores tither information for a specific branch."
         }
       },
@@ -99,13 +207,22 @@
         "path": "/branches/{branchId}/members/{memberId}",
         "definition": {
           "entityName": "Member",
-          "schema": { "$ref": "#/backend/entities/Member" },
+          "schema": { "$ref": "#/entities/Member" },
           "description": "Stores member directory information for a specific branch."
         }
       }
     ]
   },
   "functions": {
+    "onUserCreate": {
+      "description": "Watches for new user document creations in Firestore. If the new user's email matches the admin email, it sets the 'admin' custom claim.",
+      "entryPoint": "onUserCreate",
+      "trigger": {
+        "type": "firestore.onDocumentCreated",
+        "resource": "/users/{userId}"
+      },
+      "source": "functions/index.js"
+    },
     "onUserRoleChange": {
       "description": "Watches for changes in a user's role in Firestore and updates their custom auth claims.",
       "entryPoint": "onUserRoleChange",

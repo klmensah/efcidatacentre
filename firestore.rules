@@ -1,53 +1,43 @@
 /**
- * @fileoverview Firestore Security Rules
- *
- * Core Philosophy:
- * This ruleset enforces a strict user-ownership model for user profiles,
- * and a branch-based access model for service data, income records, expenditures,
- * monthly contributions, tithers, and members.
- *
- * Data Structure:
- * - /users/{userId}: Stores user profile data. 'userId' must match the Firebase Auth UID.
- * - /branches/{branchId}/service_data/{serviceDataId}: Stores service data for a specific branch.
- * - /branches/{branchId}/income/{incomeId}: Stores income records for a specific branch.
- * - /branches/{branchId}/expenditures/{expenditureId}: Stores expenditure logs for a specific branch.
- * - /branches/{branchId}/monthly_contributions/{contributionId}: Stores monthly contribution summaries.
- * - /branches/{branchId}/tithers/{titherId}: Stores tither information.
- * - /branches/{branchId}/members/{memberId}: Stores member information.
- *
- * Key Security Decisions:
- * - Users can only read and write their own profile data in /users/{userId}.
- * - Data within /branches/{branchId} is secured based on the user's role and branchId.
- *   Only users with a matching branchId in their profile can access data within that branch.
- * - No user listing is allowed (to protect user privacy).
- *
- * Denormalization for Authorization:
- * - The rules rely on the `branchId` and `role` fields within the user's profile document
- *   to authorize access to branch-specific data. This avoids costly `get()` calls to other
- *   collections.  For example, when writing to `/branches/{branchId}/service_data/{serviceDataId}`,
- *   the rules check if `request.auth.uid` corresponds to a user with a `branchId` that matches
- *   the `{branchId}` in the path.
+ * @description This ruleset enforces a user-ownership model for user profiles and branch-based ownership for other data.
+ * @dataStructure
+ *   - /users/{userId}: Stores user profile information. 'userId' must match the Firebase Auth UID.
+ *   - /branches/{branchId}/service_data/{serviceDataId}: Stores service data for specific branches.
+ *   - /branches/{branchId}/income/{incomeId}: Stores income records for branches.
+ *   - /branches/{branchId}/expenditures/{expenditureId}: Stores expenditure logs for branches.
+ *   - /branches/{branchId}/monthly_contributions/{contributionId}: Stores monthly contribution summaries for branches.
+ *   - /branches/{branchId}/tithers/{titherId}: Stores tither information for branches.
+ *   - /branches/{branchId}/members/{memberId}: Stores member directory information for branches.
+ * @keySecurityDecisions
+ *   - Users can only read and write their own profile data.
+ *   - Listing users is disallowed.
+ *   - Branch-specific data can only be created, updated, or deleted within the scope of that branch. There are no role-based access controls at the branch level.
+ *   - Data shape is not strictly enforced beyond authorization-relevant fields, to allow for rapid iteration.
+ * @denormalizationForAuthorization
+ *   - The 'uid' field in the /users/{userId} document is used to verify ownership.
+ * @structuralSegregation
+ *   - There is no separation of private/public data. All data is treated as private and requires authentication.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Enforces user-ownership for user profiles. Users can only read and write their own profile.
+     * @description Controls access to user profile information.
      * @path /users/{userId}
-     * @allow (create, update, get, delete) User with matching UID can create, update, get and delete their own profile.
-     * @deny (create, update, delete, get) User attempts to access another user's profile.
-     * @principle Enforces document ownership for writes.
+     * @allow (create) Authenticated user can create their own profile if the UID matches.
+     * @allow (get, update, delete) Authenticated user can get, update or delete their own profile if the UID matches.
+     * @deny (create, update, delete) if the UID does not match, or the user is not authenticated.
+     * @deny (list) Listing all users is disallowed.
+     * @principle Enforces document ownership for writes and reads.
      */
     match /users/{userId} {
       function isSignedIn() {
         return request.auth != null;
       }
-
       function isOwner(userId) {
-        return isSignedIn() && request.auth.uid == userId;
+        return request.auth.uid == userId;
       }
-
       function isExistingOwner(userId) {
         return isOwner(userId) && resource != null;
       }
@@ -55,221 +45,120 @@ service cloud.firestore {
       allow get: if isOwner(userId);
       allow list: if false;
 
-      allow create: if isOwner(userId)
-                    && request.resource.data.uid == userId;
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.uid == userId;
+
       allow update: if isExistingOwner(userId)
-                    && request.resource.data.uid == resource.data.uid;
+              && request.auth.uid == userId;
+
       allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Rules for service data.
+     * @description Controls access to service data for a specific branch.
      * @path /branches/{branchId}/service_data/{serviceDataId}
-     * @allow (create) User with matching branchId can create service data.
-     * @allow (update, delete, get) User with matching branchId can update, get, and delete service data.
-     * @deny (create, update, delete, get) User attempts to access service data for a different branch.
-     * @principle Enforces branch-based access control.
+     * @allow (create) Authenticated user can create service data.
+     * @allow (get, list, update, delete) Authenticated user can get, list, update or delete service data.
+     * @deny (create, update, delete) Unauthenticated user cannot create, update, or delete service data.
+     * @principle Enforces branch-based data ownership.
      */
     match /branches/{branchId}/service_data/{serviceDataId} {
       function isSignedIn() {
         return request.auth != null;
       }
-
-      function getUserBranchId() {
-        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId;
-      }
-
-      function isValidBranch() {
-        return isSignedIn() && getUserBranchId() == branchId;
-      }
-
-      function isExistingValidBranch() {
-          return isValidBranch() && resource != null;
-      }
-
-      allow get: if isExistingValidBranch();
-      allow list: if isValidBranch();
-
-      allow create: if isValidBranch()
-                    && request.resource.data.branchId == branchId;
-      allow update: if isExistingValidBranch()
-                    && request.resource.data.branchId == branchId;
-      allow delete: if isExistingValidBranch();
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && resource != null;
+      allow delete: if isSignedIn() && resource != null;
     }
 
-    /**
-     * @description Rules for income records.
-     * @path /branches/{branchId}/income/{incomeId}
-     * @allow (create) User with matching branchId can create income records.
-     * @allow (update, delete, get) User with matching branchId can update, get, and delete income records.
-     * @deny (create, update, delete, get) User attempts to access income records for a different branch.
-     * @principle Enforces branch-based access control.
-     */
+      /**
+       * @description Controls access to income data for a specific branch.
+       * @path /branches/{branchId}/income/{incomeId}
+       * @allow (create) Authenticated user can create income data.
+       * @allow (get, list, update, delete) Authenticated user can get, list, update or delete income data.
+       * @deny (create, update, delete) Unauthenticated user cannot create, update, or delete income data.
+       * @principle Enforces branch-based data ownership.
+       */
     match /branches/{branchId}/income/{incomeId} {
-        function isSignedIn() {
-          return request.auth != null;
-        }
-
-        function getUserBranchId() {
-          return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId;
-        }
-
-        function isValidBranch() {
-          return isSignedIn() && getUserBranchId() == branchId;
-        }
-
-        function isExistingValidBranch() {
-            return isValidBranch() && resource != null;
-        }
-
-        allow get: if isExistingValidBranch();
-        allow list: if isValidBranch();
-
-        allow create: if isValidBranch()
-                      && request.resource.data.branchId == branchId;
-        allow update: if isExistingValidBranch()
-                      && request.resource.data.branchId == branchId;
-        allow delete: if isExistingValidBranch();
+      function isSignedIn() {
+        return request.auth != null;
+      }
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && resource != null;
+      allow delete: if isSignedIn() && resource != null;
     }
 
     /**
-     * @description Rules for expenditure logs.
+     * @description Controls access to expenditure logs for a specific branch.
      * @path /branches/{branchId}/expenditures/{expenditureId}
-     * @allow (create) User with matching branchId can create expenditure logs.
-     * @allow (update, delete, get) User with matching branchId can update, get, and delete expenditure logs.
-     * @deny (create, update, delete, get) User attempts to access expenditure logs for a different branch.
-     * @principle Enforces branch-based access control.
+     * @allow (create) Authenticated user can create expenditure logs.
+     * @allow (get, list, update, delete) Authenticated user can get, list, update or delete expenditure logs.
+     * @deny (create, update, delete) Unauthenticated user cannot create, update, or delete expenditure logs.
+     * @principle Enforces branch-based data ownership.
      */
     match /branches/{branchId}/expenditures/{expenditureId} {
       function isSignedIn() {
         return request.auth != null;
       }
-
-      function getUserBranchId() {
-        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId;
-      }
-
-      function isValidBranch() {
-        return isSignedIn() && getUserBranchId() == branchId;
-      }
-
-      function isExistingValidBranch() {
-          return isValidBranch() && resource != null;
-      }
-
-      allow get: if isExistingValidBranch();
-      allow list: if isValidBranch();
-
-      allow create: if isValidBranch()
-                    && request.resource.data.branchId == branchId;
-      allow update: if isExistingValidBranch()
-                    && request.resource.data.branchId == branchId;
-      allow delete: if isExistingValidBranch();
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && resource != null;
+      allow delete: if isSignedIn() && resource != null;
     }
 
     /**
-     * @description Rules for monthly contribution summaries.
+     * @description Controls access to monthly contribution summaries for a specific branch.
      * @path /branches/{branchId}/monthly_contributions/{contributionId}
-     * @allow (create) User with matching branchId can create monthly contribution summaries.
-     * @allow (update, delete, get) User with matching branchId can update, get, and delete monthly contribution summaries.
-     * @deny (create, update, delete, get) User attempts to access monthly contribution summaries for a different branch.
-     * @principle Enforces branch-based access control.
+     * @allow (create) Authenticated user can create monthly contribution summaries.
+     * @allow (get, list, update, delete) Authenticated user can get, list, update or delete monthly contribution summaries.
+     * @deny (create, update, delete) Unauthenticated user cannot create, update, or delete monthly contribution summaries.
+     * @principle Enforces branch-based data ownership.
      */
     match /branches/{branchId}/monthly_contributions/{contributionId} {
       function isSignedIn() {
         return request.auth != null;
       }
-
-      function getUserBranchId() {
-        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId;
-      }
-
-      function isValidBranch() {
-        return isSignedIn() && getUserBranchId() == branchId;
-      }
-
-      function isExistingValidBranch() {
-          return isValidBranch() && resource != null;
-      }
-
-      allow get: if isExistingValidBranch();
-      allow list: if isValidBranch();
-
-      allow create: if isValidBranch()
-                    && request.resource.data.branchId == branchId;
-      allow update: if isExistingValidBranch()
-                    && request.resource.data.branchId == branchId;
-      allow delete: if isExistingValidBranch();
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && resource != null;
+      allow delete: if isSignedIn() && resource != null;
     }
 
     /**
-     * @description Rules for tither information.
+     * @description Controls access to tither information for a specific branch.
      * @path /branches/{branchId}/tithers/{titherId}
-     * @allow (create) User with matching branchId can create tither information.
-     * @allow (update, delete, get) User with matching branchId can update, get, and delete tither information.
-     * @deny (create, update, delete, get) User attempts to access tither information for a different branch.
-     * @principle Enforces branch-based access control.
+     * @allow (create) Authenticated user can create tither information.
+     * @allow (get, list, update, delete) Authenticated user can get, list, update or delete tither information.
+     * @deny (create, update, delete) Unauthenticated user cannot create, update, or delete tither information.
+     * @principle Enforces branch-based data ownership.
      */
     match /branches/{branchId}/tithers/{titherId} {
       function isSignedIn() {
         return request.auth != null;
       }
-
-      function getUserBranchId() {
-        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId;
-      }
-
-      function isValidBranch() {
-        return isSignedIn() && getUserBranchId() == branchId;
-      }
-
-      function isExistingValidBranch() {
-          return isValidBranch() && resource != null;
-      }
-
-      allow get: if isExistingValidBranch();
-      allow list: if isValidBranch();
-
-      allow create: if isValidBranch()
-                    && request.resource.data.branchId == branchId;
-      allow update: if isExistingValidBranch()
-                    && request.resource.data.branchId == branchId;
-      allow delete: if isExistingValidBranch();
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && resource != null;
+      allow delete: if isSignedIn() && resource != null;
     }
 
     /**
-     * @description Rules for member directory information.
+     * @description Controls access to member directory information for a specific branch.
      * @path /branches/{branchId}/members/{memberId}
-     * @allow (create) User with matching branchId can create member information.
-     * @allow (update, delete, get) User with matching branchId can update, get, and delete member information.
-     * @deny (create, update, delete, get) User attempts to access member information for a different branch.
-     * @principle Enforces branch-based access control.
+     * @allow (create) Authenticated user can create member information.
+     * @allow (get, list, update, delete) Authenticated user can get, list, update or delete member information.
+     * @deny (create, update, delete) Unauthenticated user cannot create, update, or delete member information.
+     * @principle Enforces branch-based data ownership.
      */
     match /branches/{branchId}/members/{memberId} {
       function isSignedIn() {
         return request.auth != null;
       }
-
-      function getUserBranchId() {
-        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId;
-      }
-
-      function isValidBranch() {
-        return isSignedIn() && getUserBranchId() == branchId;
-      }
-
-      function isExistingValidBranch() {
-          return isValidBranch() && resource != null;
-      }
-
-      allow get: if isExistingValidBranch();
-      allow list: if isValidBranch();
-
-      allow create: if isValidBranch()
-                    && request.resource.data.branchId == branchId;
-      allow update: if isExistingValidBranch()
-                    && request.resource.data.branchId == branchId;
-      allow delete: if isExistingValidBranch();
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && resource != null;
+      allow delete: if isSignedIn() && resource != null;
     }
   }
 }

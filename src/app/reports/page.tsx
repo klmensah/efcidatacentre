@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { Download, Loader2, BarChart, LineChart } from "lucide-react"
+import { Download, Loader2 } from "lucide-react"
 import { Button } from '@/components/ui/button';
 import {
   Form,
@@ -26,6 +26,10 @@ import { useToast } from '@/hooks/use-toast';
 import { useUser, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { type UserProfile } from '@/firebase/auth/use-user';
 import { collection } from 'firebase/firestore';
+import { ReportData } from '@/lib/types';
+import { generateReportData } from '@/lib/reports';
+import ReportPreview from '@/components/reports/report-preview';
+import { downloadAsCSV } from '@/lib/csv';
 
 const FormSchema = z.object({
   reportType: z.enum(['service_data', 'income_summary', 'expenditure_summary', 'income_vs_expenditure', 'monthly_contributions', 'tithers', 'members']),
@@ -60,7 +64,8 @@ const quarters = [
 
 export default function ReportsPage() {
   const [isGenerated, setIsGenerated] = useState(false);
-  const [reportData, setReportData] = useState<any>(null);
+  const [reportData, setReportData] = useState<ReportData | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
   const { profile } = useUser();
   const firestore = useFirestore();
@@ -91,6 +96,7 @@ export default function ReportsPage() {
   });
 
   const periodType = form.watch('periodType');
+  const reportType = form.watch('reportType');
 
   useEffect(() => {
     form.reset({
@@ -101,43 +107,39 @@ export default function ReportsPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [periodType]);
 
-
-  function onSubmit(data: z.infer<typeof FormSchema>) {
-    console.log(data);
-    // Here you would fetch data from Firestore based on the criteria
-    // For now, we will just simulate it.
+  async function onSubmit(data: z.infer<typeof FormSchema>) {
+    if (!firestore) return;
+    setIsLoading(true);
+    setIsGenerated(false);
+    setReportData(null);
     
-    // Logic to determine start and end dates from form data
-    let startDate, endDate;
-    const year = parseInt(data.year);
-    if(data.periodType === 'monthly' && data.month) {
-        const month = parseInt(data.month);
-        startDate = new Date(year, month, 1);
-        endDate = new Date(year, month + 1, 0);
-    } else if (data.periodType === 'quarterly' && data.quarter) {
-        const quarter = parseInt(data.quarter);
-        const startMonth = (quarter - 1) * 3;
-        startDate = new Date(year, startMonth, 1);
-        endDate = new Date(year, startMonth + 3, 0);
+    try {
+      const result = await generateReportData(firestore, data);
+      setReportData(result);
+      setIsGenerated(true);
+      toast({
+        title: "Report Generated",
+        description: `Your report is ready for preview and export.`,
+      });
+    } catch (error: any) {
+      console.error("Report generation failed: ", error);
+      toast({
+        variant: "destructive",
+        title: "Error Generating Report",
+        description: error.message || "An unexpected error occurred.",
+      });
+    } finally {
+        setIsLoading(false);
     }
+  }
 
-    if(!startDate || !endDate) {
-        toast({ title: "Invalid Period", description: "Please select a valid reporting period.", variant: "destructive"});
+  function handleExportCSV() {
+    if (!reportData) {
+        toast({ title: "No report data", description: "Generate a report before exporting.", variant: "destructive"});
         return;
     }
-
-    setReportData({
-        type: data.reportType,
-        period: `${data.periodType} - ${data.month || `Q${data.quarter}`} ${data.year}`,
-        // Dummy data for preview
-        preview: `Preview for ${data.reportType.replace(/_/g, ' ')}`,
-    });
-    
-    setIsGenerated(true);
-    toast({
-      title: "Report Generated",
-      description: `Your report is ready for preview and export.`,
-    });
+    downloadAsCSV(reportData.data, reportType);
+    toast({ title: "Exported as CSV", description: "Your report has been downloaded."});
   }
 
   return (
@@ -280,13 +282,15 @@ export default function ReportsPage() {
                 />
               </div>
               <div className="flex justify-between items-center pt-4">
-                <Button type="submit">Generate Report</Button>
+                <Button type="submit" disabled={isLoading}>
+                    {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Generating...</> : "Generate Report"}
+                </Button>
                 <div className="flex gap-2">
                     <Button variant="outline" disabled={!isGenerated} onClick={() => toast({title: "Coming Soon!", description: "PDF export will be available in a future update."})}>
                         <Download className="mr-2 h-4 w-4" />
                         Export PDF
                     </Button>
-                    <Button variant="outline" disabled={!isGenerated} onClick={() => toast({title: "Coming Soon!", description: "CSV export will be available in a future update."})}>
+                    <Button variant="outline" disabled={!isGenerated} onClick={handleExportCSV}>
                         <Download className="mr-2 h-4 w-4" />
                         Export CSV
                     </Button>
@@ -296,23 +300,17 @@ export default function ReportsPage() {
           </Form>
         </CardContent>
       </Card>
-      {isGenerated && (
-          <Card>
-              <CardHeader>
-                  <CardTitle className='font-headline'>Report Preview</CardTitle>
-                  <CardDescription>{reportData.period}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                  <div className="p-8 border-dashed border-2 rounded-lg text-center text-muted-foreground flex flex-col items-center justify-center min-h-[200px]">
-                      <BarChart className="h-12 w-12 mb-4" />
-                      <p className="font-semibold">{reportData.type.replace(/_/g, ' ')}</p>
-                      <p>Report preview would be displayed here.</p>
-                  </div>
-              </CardContent>
-          </Card>
+      
+      {isGenerated && reportData && (
+          <ReportPreview reportData={reportData} />
+      )}
+
+      {isLoading && !isGenerated && (
+        <div className="flex justify-center items-center h-40">
+            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            <p className="ml-4 text-muted-foreground">Fetching report data...</p>
+        </div>
       )}
     </div>
   );
 }
-
-    

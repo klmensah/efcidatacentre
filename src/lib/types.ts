@@ -1,4 +1,5 @@
 
+
 export type Sermon = {
   title: string;
   anchorScripture: string;
@@ -91,3 +92,10 @@ export type IncomeRecord = {
   paymentMethod: 'cash' | 'bank_transfer' | 'cheque' | 'momo_transfer';
   paymentReference?: string;
 };
+
+export type ReportData = {
+    reportType: string;
+    period: string;
+    data: any[];
+    summary?: any;
+}

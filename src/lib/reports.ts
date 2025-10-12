@@ -66,10 +66,11 @@ export async function generateReportData(db: Firestore, criteria: ReportCriteria
         let dataQuery;
 
         if (isConsolidated) {
-            // Use collectionGroup for consolidated reports
             dataQuery = collectionGroup(db, collectionName);
         } else {
-            // Use standard collection query for a single branch
+            if (!branchId) {
+                throw new Error("A branch ID is required to fetch data but was not provided.");
+            }
             dataQuery = collection(db, `branches/${branchId}/${collectionName}`);
         }
 

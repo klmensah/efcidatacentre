@@ -211,11 +211,18 @@ export default function ContributionsPage() {
                                           <Calendar
                                               mode="single"
                                               selected={field.value}
-                                              onSelect={(date) => { field.onChange(date!); setMonthPickerOpen(false); }}
+                                              onSelect={(date) => {
+                                                  if(date) {
+                                                      field.onChange(date);
+                                                  }
+                                                  setMonthPickerOpen(false);
+                                              }}
+                                              onMonthChange={field.onChange}
                                               captionLayout="dropdown-buttons"
                                               fromYear={2020}
                                               toYear={new Date().getFullYear()}
                                               disabled={(date) => date > new Date()}
+                                              className="p-0 [&_td]:hidden [&_thead]:hidden [&_[aria-label*='Previous']]:w-8 [&_[aria-label*='Previous']]:h-8 [&_[aria-label*='Next']]:w-8 [&_[aria-label*='Next']]:h-8 [&_[aria-label*='Go']]:text-sm [&_[role='grid']]:grid [&_[role='grid']]:grid-cols-3 [&_[role='grid']]:gap-1 [&_[role='gridcell']]:w-auto [&_[role='gridcell']]:h-auto [&_[role='gridcell']]:p-0 [&_[role='gridcell']_button]:w-full [&_[role='gridcell']_button]:h-auto [&_[role='gridcell']_button]:p-2"
                                           />
                                       </PopoverContent>
                                   </Popover>

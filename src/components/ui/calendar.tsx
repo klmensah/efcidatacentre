@@ -15,8 +15,18 @@ function Calendar({
   className,
   classNames,
   showOutsideDays = true,
+  onMonthChange,
   ...props
 }: CalendarProps) {
+  const handleMonthChange: MonthChangeEventHandler = (month) => {
+    if (onMonthChange) {
+      onMonthChange(month);
+    }
+    if(props.onSelect && props.mode === 'single') {
+        (props.onSelect as (date: Date | undefined, selectedDate: Date, activeModifiers: any, e: React.MouseEvent<Element>) => void)(month, month, {}, {} as React.MouseEvent<Element>);
+    }
+  };
+
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
@@ -63,6 +73,7 @@ function Calendar({
           <ChevronRight className={cn("h-4 w-4", className)} {...props} />
         ),
       }}
+      onMonthChange={handleMonthChange}
       {...props}
     />
   )

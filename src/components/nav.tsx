@@ -46,16 +46,11 @@ export function Nav() {
   const { profile } = useUser();
   const userRole = profile?.role;
 
-  // For a branch user, only show the relevant items
-  const userNavItems = userRole === 'admin' 
-    ? navItems 
-    : navItems.filter(item => !item.href.startsWith('/admin'));
-
-
-  return (
-    <>
+  // Branch users see the standard navigation items
+  if (userRole === 'branch') {
+    return (
       <SidebarMenu>
-        {userNavItems.map((item) => (
+        {navItems.map((item) => (
           <SidebarMenuItem key={item.href}>
             <SidebarMenuButton
               asChild
@@ -70,11 +65,14 @@ export function Nav() {
           </SidebarMenuItem>
         ))}
       </SidebarMenu>
+    );
+  }
 
-      {userRole === 'admin' && (
-        <>
-          <SidebarSeparator />
-          <SidebarMenu>
+  // Admin users see a different, consolidated navigation
+  if (userRole === 'admin') {
+    return (
+       <>
+        <SidebarMenu>
             {adminNavItems.map((item) => (
               <SidebarMenuItem key={item.href}>
                 <SidebarMenuButton
@@ -89,9 +87,26 @@ export function Nav() {
                 </SidebarMenuButton>
               </SidebarMenuItem>
             ))}
-          </SidebarMenu>
-        </>
-      )}
-    </>
-  );
+        </SidebarMenu>
+        <SidebarSeparator />
+         <SidebarMenu>
+            <SidebarMenuItem>
+                <SidebarMenuButton
+                asChild
+                isActive={pathname === '/reports'}
+                tooltip={'Reports'}
+                >
+                <Link href={'/reports'}>
+                    <FileText />
+                    <span>Reports</span>
+                </Link>
+                </SidebarMenuButton>
+            </SidebarMenuItem>
+         </SidebarMenu>
+      </>
+    );
+  }
+
+  // Fallback for loading state or other roles
+  return null;
 }

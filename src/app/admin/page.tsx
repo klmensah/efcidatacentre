@@ -60,7 +60,7 @@ export default function AdminDashboardPage() {
 
   const { data: incomeRecords, isLoading: isLoadingIncome } = useCollection<IncomeRecord>(incomeQuery);
   const { data: expenditureRecords, isLoading: isLoadingExpenditures } = useCollection<Expenditure>(expenditureQuery);
-  const { data: titherRecords, isLoading: isLoadingTithers } = useCollection<Tither>(tithersQuery);
+  const { data: titherRecords, isLoading: isLoadingTithers } = useCollection<Tither>(titherRecordsQuery);
 
   const totalIncome = useMemo(() => 
     incomeRecords?.reduce((sum, record) => sum + record.firstOffering + record.secondOffering + record.childrenOffering + record.tithes + record.covenantOffering + record.thanksgivingOffering + record.specialDonations, 0) || 0,
@@ -73,8 +73,8 @@ export default function AdminDashboardPage() {
   );
 
   const totalTithes = useMemo(() =>
-    titherRecords?.reduce((sum, record) => sum + record.amount, 0) || 0,
-    [titherRecords]
+    incomeRecords?.reduce((sum, record) => sum + record.tithes, 0) || 0,
+    [incomeRecords]
   );
 
   const chartData = [

@@ -98,7 +98,7 @@ export default function ServicesPage() {
       if (profile?.role === 'admin') {
         return query(collectionGroup(firestore, 'service_data'));
       }
-      if (!profile?.branchId || profile.branchId === 'admin') return null;
+      if (!profile?.branchId) return null;
       return collection(firestore, 'branches', profile.branchId, 'service_data');
   }, [firestore, profile?.branchId, profile?.role]);
 

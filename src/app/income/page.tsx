@@ -1,6 +1,6 @@
 
 'use client';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -46,6 +46,7 @@ const FormSchema = z.object({
   covenantOffering: z.coerce.number().min(0),
   thanksgivingOffering: z.coerce.number().min(0),
   specialDonations: z.coerce.number().min(0),
+  totalIncome: z.coerce.number().min(0).optional(),
   depositDate: z.date({ required_error: "A deposit date is required." }),
   paymentMethod: z.enum(['cash', 'bank_transfer', 'cheque', 'momo_transfer']),
   paymentReference: z.string().optional(),
@@ -61,6 +62,7 @@ const defaultFormValues: Partial<z.infer<typeof FormSchema>> = {
     covenantOffering: 0,
     thanksgivingOffering: 0,
     specialDonations: 0,
+    totalIncome: 0,
 };
 
 export default function IncomePage() {
@@ -83,7 +85,7 @@ export default function IncomePage() {
     if (profile?.role === 'admin') {
       return collection(firestore, 'income');
     }
-    if (!profile?.branchId) return null;
+    if (!profile?.branchId || profile?.branchId === 'admin') return null;
     return collection(firestore, 'branches', profile.branchId, 'income');
   }, [firestore, profile?.branchId, profile?.role]);
 
@@ -91,6 +93,17 @@ export default function IncomePage() {
 
   const serviceDate = form.watch("serviceDate");
   const isEditing = editingRecord !== null;
+  
+  const incomeFields = form.watch([
+      "firstOffering", "secondOffering", "childrenOffering", "tithes", 
+      "covenantOffering", "thanksgivingOffering", "specialDonations"
+  ]);
+
+  useEffect(() => {
+    const total = incomeFields.reduce((sum, value) => sum + (Number(value) || 0), 0);
+    form.setValue('totalIncome', total);
+  }, [incomeFields, form]);
+
 
   async function handleLoadTithers() {
     if (!serviceDate || !firestore || !profile?.branchId) {
@@ -163,7 +176,8 @@ export default function IncomePage() {
   function onSubmit(data: z.infer<typeof FormSchema>) {
     if (!firestore || !profile?.branchId) return;
     
-    const recordData = { ...data, branchId: profile.branchId };
+    const { totalIncome, ...restOfData } = data;
+    const recordData = { ...restOfData, branchId: profile.branchId };
 
     if (isEditing && editingRecord?.id) {
         const docRef = doc(firestore, 'branches', profile.branchId, 'income', editingRecord.id);
@@ -328,6 +342,9 @@ export default function IncomePage() {
                                   )} />
                                   <FormField control={form.control} name="specialDonations" render={({ field }) => (
                                       <FormItem className="col-span-2"><FormLabel>Special Offerings/Donations</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>
+                                  )} />
+                                  <FormField control={form.control} name="totalIncome" render={({ field }) => (
+                                      <FormItem className="col-span-2"><FormLabel>Total Income</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} readOnly className="font-bold bg-green-100 dark:bg-green-900/50 text-green-800 dark:text-green-300" /></FormControl><FormMessage /></FormItem>
                                   )} />
                               </CardContent>
                           </Card>
@@ -509,3 +526,5 @@ export default function IncomePage() {
     </div>
   );
 }
+
+    

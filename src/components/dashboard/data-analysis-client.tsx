@@ -1,3 +1,4 @@
+
 'use client';
 import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
@@ -53,7 +54,7 @@ export default function DataAnalysisClient() {
       collectionGroup(firestore, 'income'),
       where('serviceDate', '>=', Timestamp.fromDate(timeRange.startOfTwoMonthsAgo))
     );
-  }, [firestore, timeRange.startOfTwoMonthsAgo]);
+  }, [firestore]);
 
   const expenditureQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -61,7 +62,7 @@ export default function DataAnalysisClient() {
       collectionGroup(firestore, 'expenditures'),
        where('paymentDate', '>=', Timestamp.fromDate(timeRange.startOfTwoMonthsAgo))
     );
-  }, [firestore, timeRange.startOfTwoMonthsAgo]);
+  }, [firestore]);
 
   const serviceDataQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -69,7 +70,7 @@ export default function DataAnalysisClient() {
       collectionGroup(firestore, 'service_data'),
        where('serviceDate', '>=', Timestamp.fromDate(timeRange.startOfTwoMonthsAgo))
     );
-  }, [firestore, timeRange.startOfTwoMonthsAgo]);
+  }, [firestore]);
 
   const { data: incomeRecords } = useCollection<IncomeRecord>(incomeQuery);
   const { data: expenditureRecords } = useCollection<Expenditure>(expenditureQuery);

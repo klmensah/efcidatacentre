@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, where, Timestamp, limit, orderBy } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
-import { ServiceData } from '@/lib/types';
+import { ServiceData, IncomeRecord } from '@/lib/types';
 import { format } from 'date-fns';
 
 
@@ -28,30 +28,39 @@ export default function DashboardPage() {
 
   const { data: latestServiceData, isLoading: isLoadingService } = useCollection<ServiceData>(servicesQuery);
 
-  // This should query the income collection for the latest service date
   const incomeQuery = useMemoFirebase(() => {
-    if (!firestore || !profile?.branchId || !latestService) return null;
-    // We need to query for income records that match the latest service date.
-    // This assumes income is logged per service.
+    if (!firestore || !profile?.branchId || !latestService?.serviceDate) return null;
     return query(
       collection(firestore, 'branches', profile.branchId, 'income'),
       where('serviceDate', '==', latestService.serviceDate),
       limit(1)
     )
-  }, [firestore, profile?.branchId, latestService]);
+  }, [firestore, profile?.branchId, latestService?.serviceDate]);
   
-  const { data: incomeData, isLoading: isLoadingIncome } = useCollection(incomeQuery);
+  const { data: incomeData, isLoading: isLoadingIncome } = useCollection<IncomeRecord>(incomeQuery);
 
 
   useEffect(() => {
     if (latestServiceData && latestServiceData.length > 0) {
       setLatestService(latestServiceData[0]);
+    } else if (!isLoadingService) {
+      // If there's no service data and we're not loading, there's no latest service.
+      setLatestService(null);
     }
-  }, [latestServiceData]);
+  }, [latestServiceData, isLoadingService]);
 
   useEffect(() => {
-    setIsLoading(isLoadingService || isLoadingIncome);
-  }, [isLoadingService, isLoadingIncome]);
+    // Determine loading state. If service is loading, we are loading.
+    // If service is done loading but we don't have a latest service, we are also done (no income to fetch).
+    // If we have a service, then the loading state depends on the income query.
+    if (isLoadingService) {
+      setIsLoading(true);
+    } else if (!latestService) {
+      setIsLoading(false);
+    } else {
+      setIsLoading(isLoadingIncome);
+    }
+  }, [isLoadingService, isLoadingIncome, latestService]);
 
   const todayIncome = incomeData?.[0] ? 
     (incomeData[0].firstOffering + incomeData[0].secondOffering + incomeData[0].childrenOffering + incomeData[0].tithes + incomeData[0].covenantOffering + incomeData[0].thanksgivingOffering + incomeData[0].specialDonations)

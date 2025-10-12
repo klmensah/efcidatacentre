@@ -1,4 +1,3 @@
-
 'use client';
 import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
@@ -26,7 +25,7 @@ import { runDataAnomalyAnalysis } from '@/app/actions';
 import { type AnalyzeDataAnomaliesInput, type AnalyzeDataAnomaliesOutput } from '@/ai/flows/analyze-data-anomalies';
 import { useToast } from '@/hooks/use-toast';
 import { subMonths, getMonth, getYear } from 'date-fns';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useFirestore, useCollection } from '@/firebase';
 import { collectionGroup, query, where, Timestamp } from 'firebase/firestore';
 import { IncomeRecord, Expenditure, ServiceData } from '@/lib/types';
 
@@ -48,33 +47,33 @@ export default function DataAnalysisClient() {
     return { now, startOfTwoMonthsAgo };
   }, []);
 
-  const incomeQuery = useMemoFirebase(() => {
+  const incomeQuery = useMemo(() => {
     if (!firestore) return null;
     return query(
       collectionGroup(firestore, 'income'),
       where('serviceDate', '>=', Timestamp.fromDate(timeRange.startOfTwoMonthsAgo))
     );
-  }, [firestore]);
+  }, [firestore, timeRange.startOfTwoMonthsAgo]);
 
-  const expenditureQuery = useMemoFirebase(() => {
+  const expenditureQuery = useMemo(() => {
     if (!firestore) return null;
     return query(
       collectionGroup(firestore, 'expenditures'),
        where('paymentDate', '>=', Timestamp.fromDate(timeRange.startOfTwoMonthsAgo))
     );
-  }, [firestore]);
+  }, [firestore, timeRange.startOfTwoMonthsAgo]);
 
-  const serviceDataQuery = useMemoFirebase(() => {
+  const serviceDataQuery = useMemo(() => {
     if (!firestore) return null;
     return query(
       collectionGroup(firestore, 'service_data'),
        where('serviceDate', '>=', Timestamp.fromDate(timeRange.startOfTwoMonthsAgo))
     );
-  }, [firestore]);
+  }, [firestore, timeRange.startOfTwoMonthsAgo]);
 
-  const { data: incomeRecords } = useCollection<IncomeRecord>(incomeQuery);
-  const { data: expenditureRecords } = useCollection<Expenditure>(expenditureQuery);
-  const { data: serviceRecords } = useCollection<ServiceData>(serviceDataQuery);
+  const { data: incomeRecords } = useCollection<IncomeRecord>(incomeQuery as any);
+  const { data: expenditureRecords } = useCollection<Expenditure>(expenditureQuery as any);
+  const { data: serviceRecords } = useCollection<ServiceData>(serviceDataQuery as any);
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),

@@ -1,94 +1,244 @@
 /**
- * @file Firestore Security Rules
- * @description This ruleset grants full read and write access to all users, including those not authenticated.
- * This configuration is intended for prototyping and should NEVER be used in a production environment.
- * Data Structure:
- *  - /users/{userId}: Stores user profiles. 'userId' matches the Firebase Auth UID.
- *  - /branches/{branchId}/...: All branch-specific data is stored under the /branches/{branchId} path.
- *  - Subcollections under /branches/{branchId} include service_data, income, expenditures, monthly_contributions, tithers, and members.
- * Key Security Decisions:
- *  - All read and write operations are allowed for all users, authenticated or not. This is for rapid prototyping only.
- *  - No data validation is performed.
+ * @file Firebase Security Rules for RCCG application.
+ *
+ * @core_philosophy This ruleset enforces a hybrid security model.
+ *   - User profiles are strictly owned by each authenticated user.
+ *   - Branch-related data (service data, income, expenditures, etc.) is secured
+ *     at the branch level, with access control based on user role (admin or branch)
+ *     and branch ID.
+ * @data_structure
+ *   - /users/{userId}: Stores user profile data, with 'userId' matching the Firebase Auth UID.
+ *   - /branches/{branchId}/...: Stores branch-specific data, with access controlled
+ *     based on the 'branchId' and user role.
+ * @key_security_decisions
+ *   - User listing is disallowed to protect user privacy.
+ *   - Data validation is relaxed during this prototyping phase to allow for rapid iteration.
+ *   - The `admin` role has full access to all data.
+ *   - All write operations require authentication.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Allows full access to user profiles for all users.
+     * @description Secure user profile information. Only the authenticated user can read/write their own profile.
      * @path /users/{userId}
-     * @allow (create, update, delete, get, list) - Any user can create, update, delete, get or list user profiles.
-     * @principle Open access for prototyping purposes.
+     * @allow (create) User with matching UID can create their profile.
+     * @allow (get, update, delete) Authenticated user can access their own profile.
+     * @deny (create) User cannot create a profile with a mismatched UID.
+     * @deny (get, update, delete) User cannot access another user's profile.
+     * @principle Enforces document ownership for writes.
      */
     match /users/{userId} {
-      allow get, list: if true;
-      allow create, update, delete: if true;
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if false;
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isExistingOwner(userId);
+      allow delete: if isSignedIn() && isExistingOwner(userId);
     }
 
     /**
-     * @description Allows full access to service data for all users.
+     * @description Secure service data for a specific branch. Only admins or users belonging to the branch can create, update, or delete service data.
      * @path /branches/{branchId}/service_data/{serviceDataId}
-     * @allow (create, update, delete, get, list) - Any user can create, update, delete, get or list service data.
-     * @principle Open access for prototyping purposes.
+     * @allow (create) Admin or branch user can create service data for their branch.
+     * @allow (get, list, update, delete) Admin or branch user can access service data for their branch.
+     * @deny (create, update, delete) User cannot create, update, or delete service data for other branches.
+     * @principle Enforces branch-level access control based on user role and branch ID.
      */
     match /branches/{branchId}/service_data/{serviceDataId} {
-      allow get, list: if true;
-      allow create, update, delete: if true;
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isAdmin() {
+        return request.auth.token.role == 'admin';
+      }
+
+      function isBranch() {
+        return request.auth.token.role == 'branch';
+      }
+
+      function isBranchOwner(branchId) {
+        return isBranch() && request.auth.token.branchId == branchId;
+      }
+
+      allow get: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
+      allow list: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
+      allow create: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
+      allow update: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
+      allow delete: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
     }
 
     /**
-     * @description Allows full access to income records for all users.
+     * @description Secure income records for a specific branch. Only admins or users belonging to the branch can create, update, or delete income records.
      * @path /branches/{branchId}/income/{incomeId}
-     * @allow (create, update, delete, get, list) - Any user can create, update, delete, get or list income records.
-     * @principle Open access for prototyping purposes.
+     * @allow (create) Admin or branch user can create income records for their branch.
+     * @allow (get, list, update, delete) Admin or branch user can access income records for their branch.
+     * @deny (create, update, delete) User cannot create, update, or delete income records for other branches.
+     * @principle Enforces branch-level access control based on user role and branch ID.
      */
     match /branches/{branchId}/income/{incomeId} {
-      allow get, list: if true;
-      allow create, update, delete: if true;
+       function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isAdmin() {
+        return request.auth.token.role == 'admin';
+      }
+
+      function isBranch() {
+        return request.auth.token.role == 'branch';
+      }
+
+      function isBranchOwner(branchId) {
+        return isBranch() && request.auth.token.branchId == branchId;
+      }
+
+      allow get: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
+      allow list: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
+      allow create: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
+      allow update: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
+      allow delete: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
     }
 
     /**
-     * @description Allows full access to expenditure logs for all users.
+     * @description Secure expenditure logs for a specific branch. Only admins or users belonging to the branch can create, update, or delete expenditure logs.
      * @path /branches/{branchId}/expenditures/{expenditureId}
-     * @allow (create, update, delete, get, list) - Any user can create, update, delete, get or list expenditure logs.
-     * @principle Open access for prototyping purposes.
+     * @allow (create) Admin or branch user can create expenditure logs for their branch.
+     * @allow (get, list, update, delete) Admin or branch user can access expenditure logs for their branch.
+     * @deny (create, update, delete) User cannot create, update, or delete expenditure logs for other branches.
+     * @principle Enforces branch-level access control based on user role and branch ID.
      */
     match /branches/{branchId}/expenditures/{expenditureId} {
-      allow get, list: if true;
-      allow create, update, delete: if true;
+       function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isAdmin() {
+        return request.auth.token.role == 'admin';
+      }
+
+      function isBranch() {
+        return request.auth.token.role == 'branch';
+      }
+
+      function isBranchOwner(branchId) {
+        return isBranch() && request.auth.token.branchId == branchId;
+      }
+
+      allow get: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
+      allow list: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
+      allow create: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
+      allow update: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
+      allow delete: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
     }
 
     /**
-     * @description Allows full access to monthly contribution summaries for all users.
+     * @description Secure monthly contribution summaries for a specific branch. Only admins or users belonging to the branch can create, update, or delete summaries.
      * @path /branches/{branchId}/monthly_contributions/{contributionId}
-     * @allow (create, update, delete, get, list) - Any user can create, update, delete, get or list monthly contribution summaries.
-     * @principle Open access for prototyping purposes.
+     * @allow (create) Admin or branch user can create monthly contribution summaries for their branch.
+     * @allow (get, list, update, delete) Admin or branch user can access monthly contribution summaries for their branch.
+     * @deny (create, update, delete) User cannot create, update, or delete monthly contribution summaries for other branches.
+     * @principle Enforces branch-level access control based on user role and branch ID.
      */
     match /branches/{branchId}/monthly_contributions/{contributionId} {
-      allow get, list: if true;
-      allow create, update, delete: if true;
+       function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isAdmin() {
+        return request.auth.token.role == 'admin';
+      }
+
+      function isBranch() {
+        return request.auth.token.role == 'branch';
+      }
+
+      function isBranchOwner(branchId) {
+        return isBranch() && request.auth.token.branchId == branchId;
+      }
+
+      allow get: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
+      allow list: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
+      allow create: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
+      allow update: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
+      allow delete: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
     }
 
     /**
-     * @description Allows full access to tither information for all users.
+     * @description Secure tither information for a specific branch. Only admins or users belonging to the branch can create, update, or delete tither information.
      * @path /branches/{branchId}/tithers/{titherId}
-     * @allow (create, update, delete, get, list) - Any user can create, update, delete, get or list tither information.
-     * @principle Open access for prototyping purposes.
+     * @allow (create) Admin or branch user can create tither information for their branch.
+     * @allow (get, list, update, delete) Admin or branch user can access tither information for their branch.
+     * @deny (create, update, delete) User cannot create, update, or delete tither information for other branches.
+     * @principle Enforces branch-level access control based on user role and branch ID.
      */
     match /branches/{branchId}/tithers/{titherId} {
-      allow get, list: if true;
-      allow create, update, delete: if true;
+       function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isAdmin() {
+        return request.auth.token.role == 'admin';
+      }
+
+      function isBranch() {
+        return request.auth.token.role == 'branch';
+      }
+
+      function isBranchOwner(branchId) {
+        return isBranch() && request.auth.token.branchId == branchId;
+      }
+
+      allow get: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
+      allow list: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
+      allow create: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
+      allow update: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
+      allow delete: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
     }
 
     /**
-     * @description Allows full access to member directory information for all users.
+     * @description Secure member directory information for a specific branch. Only admins or users belonging to the branch can create, update, or delete member information.
      * @path /branches/{branchId}/members/{memberId}
-     * @allow (create, update, delete, get, list) - Any user can create, update, delete, get or list member directory information.
-     * @principle Open access for prototyping purposes.
+     * @allow (create) Admin or branch user can create member information for their branch.
+     * @allow (get, list, update, delete) Admin or branch user can access member information for their branch.
+     * @deny (create, update, or delete) User cannot create, update, or delete member information for other branches.
+     * @principle Enforces branch-level access control based on user role and branch ID.
      */
     match /branches/{branchId}/members/{memberId} {
-      allow get, list: if true;
-      allow create, update, delete: if true;
+       function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isAdmin() {
+        return request.auth.token.role == 'admin';
+      }
+
+      function isBranch() {
+        return request.auth.token.role == 'branch';
+      }
+
+      function isBranchOwner(branchId) {
+        return isBranch() && request.auth.token.branchId == branchId;
+      }
+
+      allow get: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
+      allow list: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
+      allow create: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
+      allow update: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
+      allow delete: if isSignedIn() && (isAdmin() || isBranchOwner(branchId));
     }
   }
 }

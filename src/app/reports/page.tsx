@@ -1,12 +1,10 @@
 
 'use client';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { format } from "date-fns"
-import { Calendar as CalendarIcon, Download, Loader2 } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { Download, Loader2, BarChart, LineChart } from "lucide-react"
 import { Button } from '@/components/ui/button';
 import {
   Form,
@@ -25,28 +23,45 @@ import {
 } from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar } from '@/components/ui/calendar';
 import { useUser, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { type UserProfile } from '@/firebase/auth/use-user';
 import { collection } from 'firebase/firestore';
 
 const FormSchema = z.object({
-  reportType: z.enum(['income_summary', 'expenditure_summary', 'income_vs_expenditure', 'tithers', 'monthly_contributions', 'service_data', 'members']),
+  reportType: z.enum(['service_data', 'income_summary', 'expenditure_summary', 'income_vs_expenditure', 'monthly_contributions', 'tithers', 'members']),
+  periodType: z.enum(['monthly', 'quarterly']),
+  year: z.string().min(4, "Year is required."),
+  month: z.string().optional(),
+  quarter: z.string().optional(),
   branchId: z.string().optional(),
-  startDate: z.date({
-    required_error: "A start date is required.",
-  }),
-  endDate: z.date({
-    required_error: "An end date is required.",
-  }),
+}).refine(data => {
+    if (data.periodType === 'monthly') return !!data.month;
+    if (data.periodType === 'quarterly') return !!data.quarter;
+    return true;
+}, {
+    message: "Please select a month or quarter.",
+    path: ["month"]
 });
+
+const currentYear = new Date().getFullYear();
+const years = Array.from({ length: 10 }, (_, i) => (currentYear - i).toString());
+const months = [
+    { label: 'January', value: '0' }, { label: 'February', value: '1' }, { label: 'March', value: '2' },
+    { label: 'April', value: '3' }, { label: 'May', value: '4' }, { label: 'June', value: '5' },
+    { label: 'July', value: '6' }, { label: 'August', value: '7' }, { label: 'September', value: '8' },
+    { label: 'October', value: '9' }, { label: 'November', value: '10' }, { label: 'December', value: '11' },
+];
+const quarters = [
+    { label: 'Q1 (Jan-Mar)', value: '1' },
+    { label: 'Q2 (Apr-Jun)', value: '2' },
+    { label: 'Q3 (Jul-Sep)', value: '3' },
+    { label: 'Q4 (Oct-Dec)', value: '4' },
+];
 
 export default function ReportsPage() {
   const [isGenerated, setIsGenerated] = useState(false);
+  const [reportData, setReportData] = useState<any>(null);
   const { toast } = useToast();
-  const [isStartDatePickerOpen, setStartDatePickerOpen] = useState(false);
-  const [isEndDatePickerOpen, setEndDatePickerOpen] = useState(false);
   const { profile } = useUser();
   const firestore = useFirestore();
 
@@ -63,7 +78,6 @@ export default function ReportsPage() {
         .map(user => ({ name: user.branchName, id: user.branchId }))
         .filter((branch): branch is {name: string, id: string} => !!branch.name && !!branch.id && branch.id !== 'admin');
     
-    // Deduplicate branches
     const uniqueBranches = Array.from(new Map(branches.map(item => [item.id, item])).values());
     return uniqueBranches;
   }, [users]);
@@ -71,14 +85,58 @@ export default function ReportsPage() {
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
+    defaultValues: {
+        year: currentYear.toString(),
+    }
   });
+
+  const periodType = form.watch('periodType');
+
+  useEffect(() => {
+    form.reset({
+        ...form.getValues(),
+        month: undefined,
+        quarter: undefined
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [periodType]);
+
 
   function onSubmit(data: z.infer<typeof FormSchema>) {
     console.log(data);
+    // Here you would fetch data from Firestore based on the criteria
+    // For now, we will just simulate it.
+    
+    // Logic to determine start and end dates from form data
+    let startDate, endDate;
+    const year = parseInt(data.year);
+    if(data.periodType === 'monthly' && data.month) {
+        const month = parseInt(data.month);
+        startDate = new Date(year, month, 1);
+        endDate = new Date(year, month + 1, 0);
+    } else if (data.periodType === 'quarterly' && data.quarter) {
+        const quarter = parseInt(data.quarter);
+        const startMonth = (quarter - 1) * 3;
+        startDate = new Date(year, startMonth, 1);
+        endDate = new Date(year, startMonth + 3, 0);
+    }
+
+    if(!startDate || !endDate) {
+        toast({ title: "Invalid Period", description: "Please select a valid reporting period.", variant: "destructive"});
+        return;
+    }
+
+    setReportData({
+        type: data.reportType,
+        period: `${data.periodType} - ${data.month || `Q${data.quarter}`} ${data.year}`,
+        // Dummy data for preview
+        preview: `Preview for ${data.reportType.replace(/_/g, ' ')}`,
+    });
+    
     setIsGenerated(true);
     toast({
       title: "Report Generated",
-      description: `Your report from ${format(data.startDate, "PPP")} to ${format(data.endDate, "PPP")} is ready.`,
+      description: `Your report is ready for preview and export.`,
     });
   }
 
@@ -93,7 +151,7 @@ export default function ReportsPage() {
         <CardContent>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 items-end">
+              <div className="grid md:grid-cols-2 lg:grid-cols-5 gap-6 items-end">
                 <FormField
                   control={form.control}
                   name="reportType"
@@ -110,6 +168,7 @@ export default function ReportsPage() {
                           <SelectItem value="service_data">Service Data</SelectItem>
                           <SelectItem value="income_summary">Income Summary</SelectItem>
                           <SelectItem value="expenditure_summary">Expenditure Summary</SelectItem>
+                          <SelectItem value="income_vs_expenditure">Income vs. Expenditure</SelectItem>
                           <SelectItem value="monthly_contributions">Monthly Contributions</SelectItem>
                           <SelectItem value="tithers">Tithers Report</SelectItem>
                           <SelectItem value="members">Member Directory</SelectItem>
@@ -145,108 +204,89 @@ export default function ReportsPage() {
                   />
                 )}
                  <FormField
-                  control={form.control}
-                  name="startDate"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-col">
-                      <FormLabel>Start Date</FormLabel>
-                      <Popover open={isStartDatePickerOpen} onOpenChange={setStartDatePickerOpen}>
-                        <PopoverTrigger asChild>
-                          <FormControl>
-                            <Button
-                              variant={"outline"}
-                              className={cn(
-                                "pl-3 text-left font-normal",
-                                !field.value && "text-muted-foreground"
-                              )}
-                            >
-                              {field.value ? (
-                                format(field.value, "PPP")
-                              ) : (
-                                <span>Pick a date</span>
-                              )}
-                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                            </Button>
-                          </FormControl>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
-                          <Calendar
-                            mode="single"
-                            captionLayout="dropdown-buttons"
-                            fromYear={new Date().getFullYear() - 10}
-                            toYear={new Date().getFullYear()}
-                            selected={field.value}
-                            onSelect={(date) => {
-                                field.onChange(date)
-                                setStartDatePickerOpen(false)
-                            }}
-                            disabled={(date) =>
-                              date > new Date() || date < new Date("1900-01-01")
-                            }
-                            initialFocus
-                          />
-                        </PopoverContent>
-                      </Popover>
-                      <FormMessage />
-                    </FormItem>
-                  )}
+                    control={form.control}
+                    name="periodType"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Period</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl>
+                            <SelectTrigger>
+                                <SelectValue placeholder="Select period type" />
+                            </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                            <SelectItem value="monthly">Monthly</SelectItem>
+                            <SelectItem value="quarterly">Quarterly</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <FormMessage />
+                        </FormItem>
+                    )}
                 />
-                 <FormField
-                  control={form.control}
-                  name="endDate"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-col">
-                      <FormLabel>End Date</FormLabel>
-                      <Popover open={isEndDatePickerOpen} onOpenChange={setEndDatePickerOpen}>
-                        <PopoverTrigger asChild>
-                          <FormControl>
-                            <Button
-                              variant={"outline"}
-                              className={cn(
-                                "pl-3 text-left font-normal",
-                                !field.value && "text-muted-foreground"
-                              )}
-                            >
-                              {field.value ? (
-                                format(field.value, "PPP")
-                              ) : (
-                                <span>Pick a date</span>
-                              )}
-                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                            </Button>
-                          </FormControl>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
-                          <Calendar
-                            mode="single"
-                            captionLayout="dropdown-buttons"
-                            fromYear={new Date().getFullYear() - 10}
-                            toYear={new Date().getFullYear()}
-                            selected={field.value}
-                            onSelect={(date) => {
-                                field.onChange(date)
-                                setEndDatePickerOpen(false)
-                            }}
-                            disabled={(date) =>
-                              date > new Date() || date < new Date("1900-01-01")
-                            }
-                            initialFocus
-                          />
-                        </PopoverContent>
-                      </Popover>
-                      <FormMessage />
-                    </FormItem>
-                  )}
+
+                {periodType === 'monthly' && (
+                     <FormField
+                        control={form.control}
+                        name="month"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Month</FormLabel>
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <FormControl><SelectTrigger><SelectValue placeholder="Select month" /></SelectTrigger></FormControl>
+                                    <SelectContent>
+                                        {months.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                )}
+                {periodType === 'quarterly' && (
+                     <FormField
+                        control={form.control}
+                        name="quarter"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Quarter</FormLabel>
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <FormControl><SelectTrigger><SelectValue placeholder="Select quarter" /></SelectTrigger></FormControl>
+                                    <SelectContent>
+                                        {quarters.map(q => <SelectItem key={q.value} value={q.value}>{q.label}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                )}
+
+                <FormField
+                    control={form.control}
+                    name="year"
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Year</FormLabel>
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <FormControl><SelectTrigger><SelectValue placeholder="Select year" /></SelectTrigger></FormControl>
+                                <SelectContent>
+                                    {years.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                            <FormMessage />
+                        </FormItem>
+                    )}
                 />
               </div>
-              <div className="flex justify-between items-center">
+              <div className="flex justify-between items-center pt-4">
                 <Button type="submit">Generate Report</Button>
                 <div className="flex gap-2">
-                    <Button variant="outline" disabled={!isGenerated}>
+                    <Button variant="outline" disabled={!isGenerated} onClick={() => toast({title: "Coming Soon!", description: "PDF export will be available in a future update."})}>
                         <Download className="mr-2 h-4 w-4" />
                         Export PDF
                     </Button>
-                    <Button variant="outline" disabled={!isGenerated}>
+                    <Button variant="outline" disabled={!isGenerated} onClick={() => toast({title: "Coming Soon!", description: "CSV export will be available in a future update."})}>
                         <Download className="mr-2 h-4 w-4" />
                         Export CSV
                     </Button>
@@ -260,9 +300,12 @@ export default function ReportsPage() {
           <Card>
               <CardHeader>
                   <CardTitle className='font-headline'>Report Preview</CardTitle>
+                  <CardDescription>{reportData.period}</CardDescription>
               </CardHeader>
               <CardContent>
-                  <div className="p-8 border-dashed border-2 rounded-lg text-center text-muted-foreground">
+                  <div className="p-8 border-dashed border-2 rounded-lg text-center text-muted-foreground flex flex-col items-center justify-center min-h-[200px]">
+                      <BarChart className="h-12 w-12 mb-4" />
+                      <p className="font-semibold">{reportData.type.replace(/_/g, ' ')}</p>
                       <p>Report preview would be displayed here.</p>
                   </div>
               </CardContent>
@@ -271,3 +314,5 @@ export default function ReportsPage() {
     </div>
   );
 }
+
+    

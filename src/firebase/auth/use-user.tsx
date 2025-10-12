@@ -3,7 +3,7 @@
 
 import { useFirebase } from '@/firebase';
 import { useDoc } from '@/firebase/firestore/use-doc';
-import { doc, setDoc, getDoc, serverTimestamp, DocumentReference, updateDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc, serverTimestamp, DocumentReference } from 'firebase/firestore';
 import { useEffect, useMemo } from 'react';
 import { User as FirebaseUser, getIdToken } from 'firebase/auth';
 import { errorEmitter } from '../error-emitter';
@@ -41,7 +41,9 @@ export const useUser = () => {
 
       const userRef = doc(firestore, 'users', firebaseUser.uid);
 
-      getDoc(userRef).then(userDoc => {
+      try {
+        const userDoc = await getDoc(userRef);
+
         if (!userDoc.exists()) {
             const isAdminByEmail = process.env.NEXT_PUBLIC_ADMIN_EMAIL === firebaseUser.email;
             
@@ -50,8 +52,8 @@ export const useUser = () => {
             const displayName = localStorage.getItem('displayName') || firebaseUser.displayName;
             const branchId = branchName.toLowerCase().replace(/\s+/g, '-');
 
-
-            const newUserProfile: Omit<UserProfile, 'uid'> = {
+            const newUserProfile: UserProfile = {
+                uid: firebaseUser.uid,
                 email: firebaseUser.email,
                 displayName: displayName,
                 photoURL: firebaseUser.photoURL,
@@ -67,35 +69,39 @@ export const useUser = () => {
             localStorage.removeItem('branchName');
             localStorage.removeItem('displayName');
 
-          setDoc(userRef, newUserProfile)
-            .catch((serverError) => {
-                const permissionError = new FirestorePermissionError({
-                    path: userRef.path,
-                    operation: 'create',
-                    requestResourceData: newUserProfile,
-                });
-                errorEmitter.emit('permission-error', permissionError);
-            });
-
+            setDoc(userRef, newUserProfile)
+              .catch((serverError) => {
+                  const permissionError = new FirestorePermissionError({
+                      path: userRef.path,
+                      operation: 'create',
+                      requestResourceData: newUserProfile,
+                  });
+                  errorEmitter.emit('permission-error', permissionError);
+              });
         } else {
-          const updateData = { lastLoginAt: serverTimestamp() };
-          updateDoc(userRef, updateData)
-            .catch((serverError) => {
-                const permissionError = new FirestorePermissionError({
-                    path: userRef.path,
-                    operation: 'update',
-                    requestResourceData: updateData,
-                });
-                errorEmitter.emit('permission-error', permissionError);
-            });
+            const updateData = { lastLoginAt: serverTimestamp() };
+            // Use setDoc with merge:true instead of updateDoc to avoid errors if the doc doesn't exist
+            setDoc(userRef, updateData, { merge: true })
+              .catch((serverError) => {
+                  const permissionError = new FirestorePermissionError({
+                      path: userRef.path,
+                      operation: 'update',
+                      requestResourceData: updateData,
+                  });
+                  errorEmitter.emit('permission-error', permissionError);
+              });
         }
-      }).catch(e => {
-        const permissionError = new FirestorePermissionError({
-            path: userRef.path,
-            operation: 'get',
-        });
-        errorEmitter.emit('permission-error', permissionError);
-      });
+      } catch (e) {
+        if (e instanceof Error && (e as any).code === 'permission-denied') {
+          const permissionError = new FirestorePermissionError({
+              path: userRef.path,
+              operation: 'get',
+          });
+          errorEmitter.emit('permission-error', permissionError);
+        } else {
+            console.error("An unexpected error occurred while handling user data:", e);
+        }
+      }
     };
 
     if (user && !isUserLoading) {

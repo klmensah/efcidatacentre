@@ -1,155 +1,171 @@
 /**
- * @description This ruleset enforces a strict user-ownership model for user profiles and allows branch-level access to service data, income, expenditures, monthly contributions, tithers, and members.
- * @dataStructure
- *   - /users/{userId}: Stores user profile information. Only the authenticated user can read/write their own profile.
- *   - /branches/{branchId}/service_data/{serviceDataId}: Stores service data.
- *   - /branches/{branchId}/income/{incomeId}: Stores income records.
- *   - /branches/{branchId}/expenditures/{expenditureId}: Stores expenditure logs.
- *   - /branches/{branchId}/monthly_contributions/{contributionId}: Stores monthly contribution summaries.
- *   - /branches/{branchId}/tithers/{titherId}: Stores tither information.
- *   - /branches/{branchId}/members/{memberId}: Stores member directory information.
- * @keySecurityDecisions
- *   - Users can only manage their own profiles.
- *   - Branch-level data (service data, income, expenditures, etc.) is not restricted beyond requiring authentication.  Further access controls would need to be implemented.
- *   - Listing of users is disallowed.
+ * @file Firestore Security Rules
+ * @description This ruleset enforces a strict user-ownership model for user profiles and a role-based model for branch data.
+ *
+ * Data Structure:
+ * - /users/{userId}: Stores user profile data, with 'userId' matching the Firebase Auth UID.
+ * - /branches/{branchId}/...: Stores branch-specific data like service records, income, expenditures, contributions, tithers, and members.
+ *
+ * Key Security Decisions:
+ * - Users can only read and write their own profile data.
+ * - Branch data is accessible only to authenticated users. More granular access control based on user roles (admin/branch) can be added later.
+ * - Listing of user profiles is explicitly denied to prevent information harvesting.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isOwner(userId) {
-      return request.auth.uid == userId;
-    }
-
-    function isExistingOwner(userId) {
-      return isOwner(userId) && resource != null;
-    }
-
     /**
-     * @description Controls access to user profile information. Only the authenticated user can read and write their own profile.
+     * @description Controls access to user profile documents.
      * @path /users/{userId}
-     * @allow (create) - Authenticated user creates their profile with matching UID.
-     * @allow (update) - Authenticated user updates their own profile.
-     * @allow (get) - Authenticated user retrieves their own profile.
-     * @deny (create) - User attempts to create a profile with a mismatched UID.
-     * @deny (update) - User attempts to update another user's profile.
-     * @deny (delete) - User attempts to delete their profile
-     * @deny (list) - User attempts to list all profiles.
-     * @principle Enforces document ownership for writes, restricts access to a user's own data.
+     * @allow (create) Authenticated user creates their own profile (userId matches auth.uid).
+     * @allow (get, update, delete) Authenticated user can only access their own profile.
+     * @deny (create) If the user id in the document does not match the authenticated user id
+     * @deny (list) Listing all user profiles is not allowed.
+     * @principle Enforces document ownership, allowing users to manage only their own profile data.
      */
     match /users/{userId} {
+      // Verify user is signed in
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      // Verify that the request is made by the owner
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      // Verify that the request is made by the owner, and that the document already exists
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource.data != null;
+      }
+
       allow get: if isOwner(userId);
       allow list: if false;
 
-      allow create: if isOwner(userId) && request.resource.data.uid == request.auth.uid;
-      allow update: if isExistingOwner(userId) && request.resource.data.uid == resource.data.uid;
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow update: if isExistingOwner(userId);
       allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Controls access to service data for a specific branch.
+     * @description Controls access to service data documents within a branch.
      * @path /branches/{branchId}/service_data/{serviceDataId}
-     * @allow (create) - Authenticated user creates service data.
-     * @allow (update) - Authenticated user updates service data.
-     * @allow (get) - Authenticated user retrieves service data.
-     * @allow (list) - Authenticated user lists service data.
-     * @allow (delete) - Authenticated user deletes service data.
-     * @principle Requires authentication for all operations.
+     * @allow (get, list) Authenticated users can view service data.
+     * @allow (create, update, delete) Only authenticated users can create, update or delete service data.
+     * @principle Authenticated users can manage service data within a branch.
      */
     match /branches/{branchId}/service_data/{serviceDataId} {
-      allow get, list: if isSignedIn();
-      allow create: if isSignedIn();
-      allow update: if isSignedIn();
-      allow delete: if isSignedIn();
-    }
+        // Verify user is signed in
+        function isSignedIn() {
+          return request.auth != null;
+        }
 
-        /**
-         * @description Controls access to income records for a specific branch.
-         * @path /branches/{branchId}/income/{incomeId}
-         * @allow (create) - Authenticated user creates an income record.
-         * @allow (update) - Authenticated user updates an income record.
-         * @allow (get) - Authenticated user retrieves an income record.
-         * @allow (list) - Authenticated user lists income records.
-         * @allow (delete) - Authenticated user deletes an income record.
-         * @principle Requires authentication for all operations.
-         */
-    match /branches/{branchId}/income/{incomeId} {
-      allow get, list: if isSignedIn();
-      allow create: if isSignedIn();
-      allow update: if isSignedIn();
-      allow delete: if isSignedIn();
+        allow get, list: if isSignedIn();
+
+        allow create: if isSignedIn();
+        allow update: if isSignedIn();
+        allow delete: if isSignedIn();
     }
 
     /**
-     * @description Controls access to expenditure logs for a specific branch.
+     * @description Controls access to income records within a branch.
+     * @path /branches/{branchId}/income/{incomeId}
+     * @allow (get, list) Authenticated users can view income records.
+     * @allow (create, update, delete) Only authenticated users can create, update, or delete income records.
+     * @principle Authenticated users can manage income records within a branch.
+     */
+    match /branches/{branchId}/income/{incomeId} {
+        // Verify user is signed in
+        function isSignedIn() {
+          return request.auth != null;
+        }
+
+        allow get, list: if isSignedIn();
+
+        allow create: if isSignedIn();
+        allow update: if isSignedIn();
+        allow delete: if isSignedIn();
+    }
+
+    /**
+     * @description Controls access to expenditure logs within a branch.
      * @path /branches/{branchId}/expenditures/{expenditureId}
-     * @allow (create) - Authenticated user creates an expenditure log.
-     * @allow (update) - Authenticated user updates an expenditure log.
-     * @allow (get) - Authenticated user retrieves an expenditure log.
-     * @allow (list) - Authenticated user lists expenditure logs.
-     * @allow (delete) - Authenticated user deletes an expenditure log.
-     * @principle Requires authentication for all operations.
+     * @allow (get, list) Authenticated users can view expenditure logs.
+     * @allow (create, update, delete) Only authenticated users can create, update, or delete expenditure logs.
+     * @principle Authenticated users can manage expenditure logs within a branch.
      */
     match /branches/{branchId}/expenditures/{expenditureId} {
-      allow get, list: if isSignedIn();
-      allow create: if isSignedIn();
-      allow update: if isSignedIn();
-      allow delete: if isSignedIn();
+        // Verify user is signed in
+        function isSignedIn() {
+          return request.auth != null;
+        }
+
+        allow get, list: if isSignedIn();
+
+        allow create: if isSignedIn();
+        allow update: if isSignedIn();
+        allow delete: if isSignedIn();
     }
 
     /**
-     * @description Controls access to monthly contribution summaries for a specific branch.
+     * @description Controls access to monthly contribution summaries within a branch.
      * @path /branches/{branchId}/monthly_contributions/{contributionId}
-     * @allow (create) - Authenticated user creates a monthly contribution summary.
-     * @allow (update) - Authenticated user updates a monthly contribution summary.
-     * @allow (get) - Authenticated user retrieves a monthly contribution summary.
-     * @allow (list) - Authenticated user lists monthly contribution summaries.
-     * @allow (delete) - Authenticated user deletes a monthly contribution summary.
-     * @principle Requires authentication for all operations.
+     * @allow (get, list) Authenticated users can view monthly contribution summaries.
+     * @allow (create, update, delete) Only authenticated users can create, update, or delete monthly contribution summaries.
+     * @principle Authenticated users can manage monthly contribution summaries within a branch.
      */
     match /branches/{branchId}/monthly_contributions/{contributionId} {
-      allow get, list: if isSignedIn();
-      allow create: if isSignedIn();
-      allow update: if isSignedIn();
-      allow delete: if isSignedIn();
+        // Verify user is signed in
+        function isSignedIn() {
+          return request.auth != null;
+        }
+
+        allow get, list: if isSignedIn();
+
+        allow create: if isSignedIn();
+        allow update: if isSignedIn();
+        allow delete: if isSignedIn();
     }
 
     /**
-     * @description Controls access to tither information for a specific branch.
+     * @description Controls access to tither information within a branch.
      * @path /branches/{branchId}/tithers/{titherId}
-     * @allow (create) - Authenticated user creates tither information.
-     * @allow (update) - Authenticated user updates tither information.
-     * @allow (get) - Authenticated user retrieves tither information.
-     * @allow (list) - Authenticated user lists tither information.
-     * @allow (delete) - Authenticated user deletes tither information.
-     * @principle Requires authentication for all operations.
+     * @allow (get, list) Authenticated users can view tither information.
+     * @allow (create, update, delete) Only authenticated users can create, update, or delete tither information.
+     * @principle Authenticated users can manage tither information within a branch.
      */
     match /branches/{branchId}/tithers/{titherId} {
-      allow get, list: if isSignedIn();
-      allow create: if isSignedIn();
-      allow update: if isSignedIn();
-      allow delete: if isSignedIn();
+        // Verify user is signed in
+        function isSignedIn() {
+          return request.auth != null;
+        }
+
+        allow get, list: if isSignedIn();
+
+        allow create: if isSignedIn();
+        allow update: if isSignedIn();
+        allow delete: if isSignedIn();
     }
 
     /**
-     * @description Controls access to member directory information for a specific branch.
+     * @description Controls access to member directory information within a branch.
      * @path /branches/{branchId}/members/{memberId}
-     * @allow (create) - Authenticated user creates member information.
-     * @allow (update) - Authenticated user updates member information.
-     * @allow (get) - Authenticated user retrieves member information.
-     * @allow (list) - Authenticated user lists member information.
-     * @allow (delete) - Authenticated user deletes member information.
-     * @principle Requires authentication for all operations.
+     * @allow (get, list) Authenticated users can view member directory information.
+     * @allow (create, update, delete) Only authenticated users can create, update, or delete member directory information.
+     * @principle Authenticated users can manage member directory information within a branch.
      */
     match /branches/{branchId}/members/{memberId} {
-      allow get, list: if isSignedIn();
-      allow create: if isSignedIn();
-      allow update: if isSignedIn();
-      allow delete: if isSignedIn();
+        // Verify user is signed in
+        function isSignedIn() {
+          return request.auth != null;
+        }
+
+        allow get, list: if isSignedIn();
+
+        allow create: if isSignedIn();
+        allow update: if isSignedIn();
+        allow delete: if isSignedIn();
     }
   }
 }

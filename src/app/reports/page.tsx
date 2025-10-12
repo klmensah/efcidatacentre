@@ -30,6 +30,7 @@ import { ReportData } from '@/lib/types';
 import { generateReportData } from '@/lib/reports';
 import ReportPreview from '@/components/reports/report-preview';
 import { downloadAsCSV } from '@/lib/csv';
+import { downloadAsPDF } from '@/lib/pdf';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import DataAnalysisClient from '@/components/dashboard/data-analysis-client';
@@ -71,13 +72,13 @@ export default function ReportsPage() {
   const [reportData, setReportData] = useState<ReportData | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
-  const { profile } = useUser();
+  const { profile, isProfileLoading } = useUser();
   const firestore = useFirestore();
 
   const usersQuery = useMemoFirebase(() => {
-    if (!firestore || profile?.role !== 'admin') return null;
+    if (!firestore || profile?.role !== 'admin' || isProfileLoading) return null;
     return collection(firestore, 'users');
-  }, [firestore, profile?.role]);
+  }, [firestore, profile?.role, isProfileLoading]);
 
   const { data: users, isLoading: isLoadingUsers } = useCollection<UserProfile>(usersQuery);
 
@@ -149,13 +150,22 @@ export default function ReportsPage() {
     }
   }
 
-  function handleExportCSV() {
-    if (!reportData) {
+  function handleExport(format: 'csv' | 'pdf') {
+     if (!reportData) {
         toast({ title: "No report data", description: "Generate a report before exporting.", variant: "destructive"});
         return;
     }
-    downloadAsCSV(reportData.data, reportType);
-    toast({ title: "Exported as CSV", description: "Your report has been downloaded."});
+    
+    const title = `${reportType.replace(/_/g, ' ')} Report - ${reportData.period}`;
+    const filename = `${reportType}_${new Date().toISOString().split('T')[0]}`;
+
+    if (format === 'csv') {
+        downloadAsCSV(reportData.data, filename);
+        toast({ title: "Exported as CSV", description: "Your report has been downloaded."});
+    } else {
+        downloadAsPDF(title, reportData, filename);
+        toast({ title: "Exported as PDF", description: "Your report has been downloaded."});
+    }
   }
 
   const showPeriodSelectors = reportType !== 'members';
@@ -222,7 +232,6 @@ export default function ReportsPage() {
                                     </SelectTrigger>
                                 </FormControl>
                                 <SelectContent>
-                                    <SelectItem value="all">All Branches (Consolidated)</SelectItem>
                                     {branchOptions.map(branch => (
                                     <SelectItem key={branch.id} value={branch.id}>{branch.name}</SelectItem>
                                     ))}
@@ -319,11 +328,11 @@ export default function ReportsPage() {
                             {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Generating...</> : "Generate Report"}
                         </Button>
                         <div className="flex gap-2">
-                            <Button variant="outline" disabled={!isGenerated} onClick={() => toast({title: "Coming Soon!", description: "PDF export will be available in a future update."})}>
+                            <Button variant="outline" disabled={!isGenerated} onClick={() => handleExport('pdf')}>
                                 <Download className="mr-2 h-4 w-4" />
                                 Export PDF
                             </Button>
-                            <Button variant="outline" disabled={!isGenerated} onClick={handleExportCSV}>
+                            <Button variant="outline" disabled={!isGenerated} onClick={() => handleExport('csv')}>
                                 <Download className="mr-2 h-4 w-4" />
                                 Export CSV
                             </Button>

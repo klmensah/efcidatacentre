@@ -1,0 +1,157 @@
+
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
+import { format } from 'date-fns';
+import { Timestamp } from 'firebase/firestore';
+import { ReportData } from './types';
+
+// Extend the jsPDF interface to include autoTable
+declare module 'jspdf' {
+  interface jsPDF {
+    autoTable: (options: any) => jsPDF;
+  }
+}
+
+const getHeadersAndBody = (reportType: string, data: any[]) => {
+    let headers: string[] = [];
+    let body: (string | number)[][] = [];
+
+    const getTotalIncome = (record: any) => record.firstOffering + record.secondOffering + record.childrenOffering + record.tithes + record.covenantOffering + record.thanksgivingOffering + record.specialDonations;
+
+    switch (reportType) {
+        case 'service_data':
+            headers = ['Date', 'Branch', 'Type', 'Preacher', 'Attendance', 'Sermon Title'];
+            body = data.map(row => [
+                format((row.serviceDate as Timestamp).toDate(), 'PP'),
+                row.branchName,
+                row.serviceType.replace(/_/g, ' '),
+                row.preacher,
+                row.attendance.total,
+                row.sermon.title,
+            ]);
+            break;
+        case 'income_summary':
+            headers = ['Date', 'Branch', 'Type', 'Total Income'];
+            body = data.map(row => [
+                format((row.serviceDate as Timestamp).toDate(), 'PP'),
+                row.branchName,
+                row.serviceType.replace(/_/g, ' '),
+                `GH₵${getTotalIncome(row).toFixed(2)}`,
+            ]);
+            break;
+        case 'expenditure_summary':
+            headers = ['Date', 'Branch', 'Description', 'Type', 'Amount'];
+            body = data.map(row => [
+                format((row.paymentDate as Timestamp).toDate(), 'PP'),
+                row.branchName,
+                row.description,
+                row.expenditureType.replace(/_/g, ' '),
+                `GH₵${row.amount.toFixed(2)}`,
+            ]);
+            break;
+        case 'monthly_contributions':
+            headers = ['Month/Year', 'Branch', 'Deposited By', 'Amount'];
+            body = data.map(row => [
+                format((row.monthYear as Timestamp).toDate(), 'MMM yyyy'),
+                row.branchName,
+                row.depositedBy,
+                `GH₵${row.contributionAmount.toFixed(2)}`,
+            ]);
+            break;
+        case 'tithers':
+            headers = ['Date', 'Branch', 'Name', 'Amount'];
+            body = data.map(row => [
+                format((row.date as Timestamp).toDate(), 'PP'),
+                row.branchName,
+                row.name,
+                `GH₵${row.amount.toFixed(2)}`,
+            ]);
+            break;
+        case 'members':
+            headers = ['ID', 'Branch', 'Name', 'Phone', 'Department'];
+            body = data.map(row => [
+                row.membershipNumber,
+                row.branchName,
+                row.fullName,
+                row.contact.phone,
+                row.department || 'N/A',
+            ]);
+            break;
+        case 'income_vs_expenditure':
+            // This case is handled separately as it doesn't have a simple data array
+            return { headers: [], body: [] };
+        default:
+            return { headers: [], body: [] };
+    }
+    return { headers, body };
+}
+
+
+export const downloadAsPDF = (title: string, reportData: ReportData, filename: string) => {
+    const { reportType, period, data, summary } = reportData;
+    const doc = new jsPDF();
+
+    doc.setFontSize(18);
+    doc.text(title, 14, 22);
+    doc.setFontSize(11);
+    doc.setTextColor(100);
+    doc.text(`Period: ${period}`, 14, 30);
+    
+    let startY = 40;
+
+    if (reportType === 'income_vs_expenditure') {
+        const incomeVsData = [
+            ['Total Income', `GH₵${summary.totalIncome.toFixed(2)}`],
+            ['Total Expenditure', `GH₵${summary.totalExpenditure.toFixed(2)}`],
+            ['Net Balance', `GH₵${summary.net.toFixed(2)}`],
+        ];
+        doc.autoTable({
+            startY,
+            head: [['Metric', 'Amount']],
+            body: incomeVsData,
+            theme: 'striped',
+            headStyles: { fillColor: [38, 38, 38] },
+            styles: { font: 'helvetica', fontSize: 10 },
+            didDrawCell: (data: any) => {
+                 if (data.row.index === incomeVsData.length - 1) { // Final "Net" row
+                    doc.setFont(doc.getFont().fontName, 'bold');
+                 }
+            }
+        });
+
+    } else {
+        const { headers, body } = getHeadersAndBody(reportType, data);
+        let finalBody = body;
+        let footers = [];
+
+        if (summary) {
+             if (summary.totalIncome !== undefined) {
+                footers.push(['Total', '', '', `GH₵${summary.totalIncome.toFixed(2)}`]);
+            } else if (summary.totalExpenditure !== undefined) {
+                footers.push(['Total', '', '', '', `GH₵${summary.totalExpenditure.toFixed(2)}`]);
+            } else if (summary.totalContributions !== undefined) {
+                footers.push(['Total', '', '', `GH₵${summary.totalContributions.toFixed(2)}`]);
+            }
+        }
+        
+        if (footers.length > 0) {
+            finalBody = [...body, ...footers];
+        }
+
+        doc.autoTable({
+            startY,
+            head: [headers],
+            body: finalBody,
+            theme: 'striped',
+            headStyles: { fillColor: [38, 38, 38] },
+            styles: { font: 'helvetica', fontSize: 10 },
+            didDrawCell: (data: any) => {
+                 if (footers.length > 0 && data.row.index >= body.length) {
+                    doc.setFont(doc.getFont().fontName, 'bold');
+                 }
+            }
+        });
+    }
+
+    doc.save(`${filename}.pdf`);
+};

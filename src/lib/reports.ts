@@ -1,5 +1,5 @@
 
-import { Firestore, collection, getDocs, query, where, Timestamp, FirestoreError } from 'firebase/firestore';
+import { Firestore, collection, collectionGroup, getDocs, query, where, Timestamp, FirestoreError } from 'firebase/firestore';
 import { ServiceData, IncomeRecord, Expenditure, MonthlyContribution, Tither, Member } from './types';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -10,19 +10,27 @@ type ReportCriteria = {
     year: string;
     month?: string;
     quarter?: string;
-    branchId: string;
+    branchId: string; // Can be 'all' for consolidated reports
+}
+
+async function getBranchNameMap(db: Firestore): Promise<Map<string, string>> {
+    const usersSnapshot = await getDocs(collection(db, 'users'));
+    const branchMap = new Map<string, string>();
+    usersSnapshot.forEach(doc => {
+        const user = doc.data();
+        if (user.branchId && user.branchName) {
+            branchMap.set(user.branchId, user.branchName);
+        }
+    });
+    return branchMap;
 }
 
 export async function generateReportData(db: Firestore, criteria: ReportCriteria) {
     const { reportType, periodType, year, month, quarter, branchId } = criteria;
 
-    if (!branchId) {
-        throw new Error("A specific branch must be selected to generate a report.");
-    }
-
     let startDate: Date | null = null;
     let endDate: Date | null = null;
-
+    
     if (reportType !== 'members') {
         const numericYear = parseInt(year);
         if (periodType === 'monthly' && month) {
@@ -38,45 +46,60 @@ export async function generateReportData(db: Firestore, criteria: ReportCriteria
             throw new Error("Invalid period specified for this report type.");
         }
     }
+    
+    const branchNameMap = await getBranchNameMap(db);
+    
+    let periodLabel: string;
+    if (reportType === 'members') {
+        periodLabel = branchId === 'all' ? 'All Members (All Branches)' : `All Members (${branchNameMap.get(branchId) || 'Unknown Branch'})`;
+    } else if (startDate) {
+        const dateLabel = periodType === 'monthly' ? `${startDate.toLocaleString('default', { month: 'long' })} ${year}` : `Q${quarter} ${year}`;
+        const branchLabel = branchId === 'all' ? 'All Branches' : branchNameMap.get(branchId) || 'Unknown Branch';
+        periodLabel = `${dateLabel} - ${branchLabel}`;
+    } else {
+        periodLabel = 'Report';
+    }
 
-    const periodLabel = reportType !== 'members' && startDate
-        ? (periodType === 'monthly'
-            ? `${startDate.toLocaleString('default', { month: 'long' })} ${year}`
-            : `Q${quarter} ${year}`)
-        : 'All Members';
-
-    const usersSnapshot = await getDocs(query(collection(db, 'users'), where('branchId', '==', branchId)));
-    const branchName = usersSnapshot.docs.length > 0 ? usersSnapshot.docs[0].data().branchName : 'Unknown Branch';
 
     const fetchData = async (collectionName: string, dateField?: string) => {
-        const pathForError = `branches/${branchId}/${collectionName}`;
-        let q;
+        const isConsolidated = branchId === 'all';
+        let dataQuery;
+
+        if (isConsolidated) {
+            // Use collectionGroup for consolidated reports
+            dataQuery = collectionGroup(db, collectionName);
+        } else {
+            // Use standard collection query for a single branch
+            dataQuery = collection(db, `branches/${branchId}/${collectionName}`);
+        }
+
+        let finalQuery;
         if (dateField && startDate && endDate) {
-             q = query(
-                collection(db, pathForError),
+             finalQuery = query(
+                dataQuery,
                 where(dateField, '>=', Timestamp.fromDate(startDate)),
                 where(dateField, '<=', Timestamp.fromDate(endDate))
             );
         } else {
-            q = query(collection(db, pathForError));
+            finalQuery = query(dataQuery);
         }
         
         try {
-            const snapshot = await getDocs(q);
+            const snapshot = await getDocs(finalQuery);
             return snapshot.docs.map(doc => ({
                 id: doc.id,
                 ...doc.data(),
-                branchName,
+                branchName: branchNameMap.get(doc.data().branchId) || 'Unknown',
             }));
         } catch (e) {
             if (e instanceof FirestoreError && e.code === 'permission-denied') {
+                const pathForError = isConsolidated ? `All branches/${collectionName}` : `branches/${branchId}/${collectionName}`;
                 const permissionError = new FirestorePermissionError({
                     path: pathForError,
                     operation: 'list',
                 });
                 errorEmitter.emit('permission-error', permissionError);
             }
-            // Re-throw the original or a generic error to be caught by the caller
             throw e;
         }
     };
@@ -102,7 +125,7 @@ export async function generateReportData(db: Firestore, criteria: ReportCriteria
             summary.totalIncome = incomeData.reduce((acc, cur) => acc + (cur.firstOffering + cur.secondOffering + cur.childrenOffering + cur.tithes + cur.covenantOffering + cur.thanksgivingOffering + cur.specialDonations), 0);
             summary.totalExpenditure = expenditureData.reduce((acc, cur) => acc + cur.amount, 0);
             summary.net = summary.totalIncome - summary.totalExpenditure;
-            data = [{ id: '1', ...summary }];
+            data = [{ id: '1', ...summary, branchName: branchId === 'all' ? 'All Branches' : branchNameMap.get(branchId) }]; // Use a dummy array
             break;
         }
         case 'monthly_contributions':

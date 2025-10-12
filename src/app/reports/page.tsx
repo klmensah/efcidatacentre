@@ -122,17 +122,6 @@ export default function ReportsPage() {
     setIsGenerated(false);
     setReportData(null);
     
-    // Guard against 'all' or empty branchId
-    if (!data.branchId || data.branchId === 'all') {
-        toast({
-            variant: "destructive",
-            title: "Branch Selection Required",
-            description: "Please select a specific branch to generate this report.",
-        });
-        setIsLoading(false);
-        return;
-    }
-
     try {
       const result = await generateReportData(firestore, data);
       if (result) {
@@ -221,6 +210,7 @@ export default function ReportsPage() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
+                            <SelectItem value="all">All Branches (Consolidated)</SelectItem>
                             {branchOptions.map(branch => (
                               <SelectItem key={branch.id} value={branch.id}>{branch.name}</SelectItem>
                             ))}
@@ -231,7 +221,6 @@ export default function ReportsPage() {
                     )}
                   />
                 ) : (
-                    // For non-admin users, we can just show a disabled input with their branch
                     <FormItem>
                         <FormLabel>Branch</FormLabel>
                         <Input value={profile?.branchName || ''} disabled />

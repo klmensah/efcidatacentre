@@ -1,189 +1,192 @@
 /**
- * @description This ruleset enforces a strict user-ownership model for user profiles and role-based access control for branch data.
- * @dataStructure
- *   - /users/{userId}: Stores user profile information. Each user can only access their own profile.
- *   - /branches/{branchId}/{collection}/{documentId}: Stores branch-specific data such as service data, income, expenditures, contributions, tithers and members. Access to this data is restricted based on the user's role and branch ID.
- * @keySecurityDecisions
- *   - User profiles are private and only accessible to the owning user.
- *   - Listing users is not allowed.
- *   - Branch data access is role-based, with different permissions for 'admin' and 'branch' roles.
- * @denormalizationForAuthorization Branch data documents do not contain user role information. User roles are kept within the /users/{userId} document.
+ * @file Firestore Security Rules
+ * @description This ruleset enforces a role-based access control model with admins and branch users.
+ * Admins can approve new users, manage other admins, view all branch data, and generate reports.
+ * Branch users can only access data within their own branch.
+ *
+ * Data Structure:
+ * - /users/{userId}: Stores user profile information. 'userId' must match the Firebase Auth UID.
+ * - /branches/{branchId}/...: Stores data related to specific branches.
+ *
+ * Key Security Decisions:
+ * - User listing is disallowed.
+ * - The `users` collection enforces strict ownership for reading and updating profiles, except for admin users.
+ * - Branch-specific data is secured such that only admins or users belonging to that branch can access it.
+ * - New users start with a "pending" status and must be approved by an admin.
+ *
+ * Denormalization for Authorization:
+ * - User roles (admin, branch) are stored directly in the /users/{userId} document to avoid costly `get()` calls.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check if the user is signed in
+    /**
+     * @description Checks if the user is signed in.
+     */
     function isSignedIn() {
       return request.auth != null;
     }
 
-    // Helper function to check if the user is the owner of the resource
-    function isOwner(userId) {
-      return request.auth.uid == userId;
-    }
-
-    // Helper function to check if the user is an existing owner of the resource
-    function isExistingOwner(userId) {
-      return isOwner(userId) && resource != null;
-    }
-
-    // Helper function to check if the user has the admin role
+    /**
+     * @description Checks if the user is an admin.
+     */
     function isAdmin() {
       return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // Helper function to check if the user has the branch role and owns the branchId
-    function isBranchOwner(branchId) {
-        return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'branch'
-               && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId == branchId;
+    /**
+     * @description Checks if the user is the owner of the document.
+     * @principle Enforces document ownership for writes.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
     }
 
     /**
-     * @description Controls access to user profile documents.
+     * @description Checks if the user is an existing owner of the document.
+     * @principle Enforces existence check for update and delete operations.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * @description Checks if the user belongs to the specified branch.
+     */
+    function isBranch(branchId) {
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId == branchId;
+    }
+
+    /**
+     * @description Checks if the user's status is approved.
+     */
+    function isApproved() {
+        return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'approved';
+    }
+    /**
+     * @description Rules for the /users/{userId} collection.
      * @path /users/{userId}
-     * @allow (get) User with matching {userId} can read their own profile.
-     * @allow (create) User can create their own profile if the UID matches.
-     * @allow (update) User with matching {userId} can update their own profile.
-     * @allow (delete) User with matching {userId} can delete their own profile.
-     * @deny (get) User cannot read another user's profile.
-     * @deny (create) User cannot create a profile with a mismatched UID.
-     * @deny (update) User cannot update another user's profile.
-     * @deny (delete) User cannot delete another user's profile.
-     * @principle Enforces document ownership for all operations.
+     * @allow (get) User with matching UID can read their own profile.
+     * @allow (create) User with matching UID can create their profile.
+     * @allow (update) User with matching UID can update their own profile. Admins can update any profile.
+     * @deny (delete) No user can delete their profile through the rules.
+     * @deny (list) User list access is not allowed.
+     * @principle Enforces document ownership for reads and writes.
      */
     match /users/{userId} {
-      allow get: if isOwner(userId);
+      allow get: if isOwner(userId) || isAdmin();
       allow list: if false;
       allow create: if isOwner(userId) && request.resource.data.uid == userId;
-      allow update: if isExistingOwner(userId) && request.resource.data.uid == userId;
-      allow delete: if isExistingOwner(userId);
+      allow update: if isExistingOwner(userId) || isAdmin();
+      allow delete: if false;
     }
 
     /**
-     * @description Controls access to service data for a specific branch.
+     * @description Rules for the /branches/{branchId}/service_data/{serviceDataId} collection.
      * @path /branches/{branchId}/service_data/{serviceDataId}
-     * @allow (get) Admins and branch owners can read service data.
-     * @allow (create) Admins and branch owners can create service data.
-     * @allow (update) Admins and branch owners can update service data.
-     * @allow (delete) Admins and branch owners can delete service data.
-     * @deny (get) Non-admins and non-branch owners cannot read service data.
-     * @deny (create) Non-admins and non-branch owners cannot create service data.
-     * @deny (update) Non-admins and non-branch owners cannot update service data.
-     * @deny (delete) Non-admins and non-branch owners cannot delete service data.
-     * @principle Enforces role-based access control for branch data.
+     * @allow (get) Branch users and admins can read service data in their branch.
+     * @allow (create) Branch users and admins can create service data in their branch.
+     * @allow (update) Branch users and admins can update service data in their branch.
+     * @allow (delete) Branch users and admins can delete service data in their branch.
+     * @deny No one can list service data.
+     * @principle Enforces branch-level access control.
      */
     match /branches/{branchId}/service_data/{serviceDataId} {
-      allow get: if isAdmin() || isBranchOwner(branchId);
-      allow list: if isAdmin() || isBranchOwner(branchId);
-      allow create: if isAdmin() || isBranchOwner(branchId);
-      allow update: if (isAdmin() || isBranchOwner(branchId)) && resource != null;
-      allow delete: if (isAdmin() || isBranchOwner(branchId)) && resource != null;
+      allow get: if isAdmin() || isBranch(branchId);
+      allow list: if false;
+      allow create: if (isAdmin() || isBranch(branchId)) && isApproved();
+      allow update: if (isAdmin() || isBranch(branchId)) && isApproved() && resource != null;
+      allow delete: if (isAdmin() || isBranch(branchId)) && isApproved() && resource != null;
     }
-
-      /**
-       * @description Controls access to income records for a specific branch.
-       * @path /branches/{branchId}/income/{incomeId}
-       * @allow (get) Admins and branch owners can read income records.
-       * @allow (create) Admins and branch owners can create income records.
-       * @allow (update) Admins and branch owners can update income records.
-       * @allow (delete) Admins and branch owners can delete income records.
-       * @deny (get) Non-admins and non-branch owners cannot read income records.
-       * @deny (create) Non-admins and non-branch owners cannot create income records.
-       * @deny (update) Non-admins and non-branch owners cannot update income records.
-       * @deny (delete) Non-admins and non-branch owners cannot delete income records.
-       * @principle Enforces role-based access control for branch data.
-       */
+    /**
+     * @description Rules for the /branches/{branchId}/income/{incomeId} collection.
+     * @path /branches/{branchId}/income/{incomeId}
+     *  @allow (get) Branch users and admins can read income data in their branch.
+     *  @allow (create) Branch users and admins can create income data in their branch.
+     *  @allow (update) Branch users and admins can update income data in their branch.
+     *  @allow (delete) Branch users and admins can delete income data in their branch.
+     * @deny No one can list income data.
+     * @principle Enforces branch-level access control.
+     */
     match /branches/{branchId}/income/{incomeId} {
-        allow get: if isAdmin() || isBranchOwner(branchId);
-        allow list: if isAdmin() || isBranchOwner(branchId);
-        allow create: if isAdmin() || isBranchOwner(branchId);
-        allow update: if (isAdmin() || isBranchOwner(branchId)) && resource != null;
-        allow delete: if (isAdmin() || isBranchOwner(branchId)) && resource != null;
+      allow get: if isAdmin() || isBranch(branchId);
+      allow list: if false;
+      allow create: if (isAdmin() || isBranch(branchId)) && isApproved();
+      allow update: if (isAdmin() || isBranch(branchId)) && isApproved() && resource != null;
+      allow delete: if (isAdmin() || isBranch(branchId)) && isApproved() && resource != null;
     }
 
     /**
-     * @description Controls access to expenditure logs for a specific branch.
+     * @description Rules for the /branches/{branchId}/expenditures/{expenditureId} collection.
      * @path /branches/{branchId}/expenditures/{expenditureId}
-     * @allow (get) Admins and branch owners can read expenditure logs.
-     * @allow (create) Admins and branch owners can create expenditure logs.
-     * @allow (update) Admins and branch owners can update expenditure logs.
-     * @allow (delete) Admins and branch owners can delete expenditure logs.
-     * @deny (get) Non-admins and non-branch owners cannot read expenditure logs.
-     * @deny (create) Non-admins and non-branch owners cannot create expenditure logs.
-     * @deny (update) Non-admins and non-branch owners cannot update expenditure logs.
-     * @deny (delete) Non-admins and non-branch owners cannot delete expenditure logs.
-     * @principle Enforces role-based access control for branch data.
+     *  @allow (get) Branch users and admins can read expenditure data in their branch.
+     *  @allow (create) Branch users and admins can create expenditure data in their branch.
+     *  @allow (update) Branch users and admins can update expenditure data in their branch.
+     *  @allow (delete) Branch users and admins can delete expenditure data in their branch.
+     * @deny No one can list expenditure data.
+     * @principle Enforces branch-level access control.
      */
     match /branches/{branchId}/expenditures/{expenditureId} {
-      allow get: if isAdmin() || isBranchOwner(branchId);
-      allow list: if isAdmin() || isBranchOwner(branchId);
-      allow create: if isAdmin() || isBranchOwner(branchId);
-      allow update: if (isAdmin() || isBranchOwner(branchId)) && resource != null;
-      allow delete: if (isAdmin() || isBranchOwner(branchId)) && resource != null;
+      allow get: if isAdmin() || isBranch(branchId);
+      allow list: if false;
+      allow create: if (isAdmin() || isBranch(branchId)) && isApproved();
+      allow update: if (isAdmin() || isBranch(branchId)) && isApproved() && resource != null;
+      allow delete: if (isAdmin() || isBranch(branchId)) && isApproved() && resource != null;
     }
 
     /**
-     * @description Controls access to monthly contribution summaries for a specific branch.
+     * @description Rules for the /branches/{branchId}/monthly_contributions/{contributionId} collection.
      * @path /branches/{branchId}/monthly_contributions/{contributionId}
-     * @allow (get) Admins and branch owners can read monthly contribution summaries.
-     * @allow (create) Admins and branch owners can create monthly contribution summaries.
-     * @allow (update) Admins and branch owners can update monthly contribution summaries.
-     * @allow (delete) Admins and branch owners can delete monthly contribution summaries.
-     * @deny (get) Non-admins and non-branch owners cannot read monthly contribution summaries.
-     * @deny (create) Non-admins and non-branch owners cannot create monthly contribution summaries.
-     * @deny (update) Non-admins and non-branch owners cannot update monthly contribution summaries.
-     * @deny (delete) Non-admins and non-branch owners cannot delete monthly contribution summaries.
-     * @principle Enforces role-based access control for branch data.
+     *  @allow (get) Branch users and admins can read monthly contribution data in their branch.
+     *  @allow (create) Branch users and admins can create monthly contribution data in their branch.
+     *  @allow (update) Branch users and admins can update monthly contribution data in their branch.
+     *  @allow (delete) Branch users and admins can delete monthly contribution data in their branch.
+     * @deny No one can list monthly contribution data.
+     * @principle Enforces branch-level access control.
      */
     match /branches/{branchId}/monthly_contributions/{contributionId} {
-      allow get: if isAdmin() || isBranchOwner(branchId);
-      allow list: if isAdmin() || isBranchOwner(branchId);
-      allow create: if isAdmin() || isBranchOwner(branchId);
-      allow update: if (isAdmin() || isBranchOwner(branchId)) && resource != null;
-      allow delete: if (isAdmin() || isBranchOwner(branchId)) && resource != null;
+      allow get: if isAdmin() || isBranch(branchId);
+      allow list: if false;
+      allow create: if (isAdmin() || isBranch(branchId)) && isApproved();
+      allow update: if (isAdmin() || isBranch(branchId)) && isApproved() && resource != null;
+      allow delete: if (isAdmin() || isBranch(branchId)) && isApproved() && resource != null;
     }
 
     /**
-     * @description Controls access to tither information for a specific branch.
+     * @description Rules for the /branches/{branchId}/tithers/{titherId} collection.
      * @path /branches/{branchId}/tithers/{titherId}
-     * @allow (get) Admins and branch owners can read tither information.
-     * @allow (create) Admins and branch owners can create tither information.
-     * @allow (update) Admins and branch owners can update tither information.
-     * @allow (delete) Admins and branch owners can delete tither information.
-     * @deny (get) Non-admins and non-branch owners cannot read tither information.
-     * @deny (create) Non-admins and non-branch owners cannot create tither information.
-     * @deny (update) Non-admins and non-branch owners cannot update tither information.
-     * @deny (delete) Non-admins and non-branch owners cannot delete tither information.
-     * @principle Enforces role-based access control for branch data.
+     *  @allow (get) Branch users and admins can read tithers data in their branch.
+     *  @allow (create) Branch users and admins can create tithers data in their branch.
+     *  @allow (update) Branch users and admins can update tithers data in their branch.
+     *  @allow (delete) Branch users and admins can delete tithers data in their branch.
+     * @deny No one can list tithers data.
+     * @principle Enforces branch-level access control.
      */
     match /branches/{branchId}/tithers/{titherId} {
-      allow get: if isAdmin() || isBranchOwner(branchId);
-      allow list: if isAdmin() || isBranchOwner(branchId);
-      allow create: if isAdmin() || isBranchOwner(branchId);
-      allow update: if (isAdmin() || isBranchOwner(branchId)) && resource != null;
-      allow delete: if (isAdmin() || isBranchOwner(branchId)) && resource != null;
+      allow get: if isAdmin() || isBranch(branchId);
+      allow list: if false;
+      allow create: if (isAdmin() || isBranch(branchId)) && isApproved();
+      allow update: if (isAdmin() || isBranch(branchId)) && isApproved() && resource != null;
+      allow delete: if (isAdmin() || isBranch(branchId)) && isApproved() && resource != null;
     }
 
     /**
-     * @description Controls access to member directory information for a specific branch.
+     * @description Rules for the /branches/{branchId}/members/{memberId} collection.
      * @path /branches/{branchId}/members/{memberId}
-     * @allow (get) Admins and branch owners can read member directory information.
-     * @allow (create) Admins and branch owners can create member directory information.
-     * @allow (update) Admins and branch owners can update member directory information.
-     * @allow (delete) Admins and branch owners can delete member directory information.
-     * @deny (get) Non-admins and non-branch owners cannot read member directory information.
-     * @deny (create) Non-admins and non-branch owners cannot create member directory information.
-     * @deny (update) Non-admins and non-branch owners cannot update member directory information.
-     * @deny (delete) Non-admins and non-branch owners cannot delete member directory information.
-     * @principle Enforces role-based access control for branch data.
+     *  @allow (get) Branch users and admins can read members data in their branch.
+     *  @allow (create) Branch users and admins can create members data in their branch.
+     *  @allow (update) Branch users and admins can update members data in their branch.
+     *  @allow (delete) Branch users and admins can delete members data in their branch.
+     * @deny No one can list members data.
+     * @principle Enforces branch-level access control.
      */
     match /branches/{branchId}/members/{memberId} {
-      allow get: if isAdmin() || isBranchOwner(branchId);
-      allow list: if isAdmin() || isBranchOwner(branchId);
-      allow create: if isAdmin() || isBranchOwner(branchId);
-      allow update: if (isAdmin() || isBranchOwner(branchId)) && resource != null;
-      allow delete: if (isAdmin() || isBranchOwner(branchId)) && resource != null;
+      allow get: if isAdmin() || isBranch(branchId);
+      allow list: if false;
+      allow create: if (isAdmin() || isBranch(branchId)) && isApproved();
+      allow update: if (isAdmin() || isBranch(branchId)) && isApproved() && resource != null;
+      allow delete: if (isAdmin() || isBranch(branchId)) && isApproved() && resource != null;
     }
   }
 }

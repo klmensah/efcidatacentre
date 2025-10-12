@@ -25,6 +25,7 @@ export default function LoginPage() {
   const [signUpBranch, setSignUpBranch] = useState('');
 
   const [isLoading, setIsLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState('signin');
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,7 +54,6 @@ export default function LoginPage() {
     setIsLoading(true);
 
     // Temporarily store branch and display name for use after user creation
-    // This allows the useUser hook to pick them up when creating the Firestore profile
     localStorage.setItem('branchName', signUpBranch);
     localStorage.setItem('displayName', signUpName);
 
@@ -97,7 +97,7 @@ export default function LoginPage() {
           <CardDescription>Sign in or create an account</CardDescription>
         </CardHeader>
         <CardContent className='space-y-4'>
-            <Tabs defaultValue="signin" className="w-full">
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                 <TabsList className="grid w-full grid-cols-2">
                     <TabsTrigger value="signin">Sign In</TabsTrigger>
                     <TabsTrigger value="signup">Sign Up</TabsTrigger>
@@ -126,8 +126,8 @@ export default function LoginPage() {
                                 required
                             />
                         </div>
-                        <Button type="submit" className="w-full" disabled={isLoading}>
-                            {isLoading ? 'Signing In...' : 'Sign In'}
+                        <Button type="submit" className="w-full" disabled={isLoading && activeTab === 'signin'}>
+                            {isLoading && activeTab === 'signin' ? 'Signing In...' : 'Sign In'}
                         </Button>
                     </form>
                 </TabsContent>
@@ -176,8 +176,8 @@ export default function LoginPage() {
                             />
                              <p className="text-xs text-muted-foreground">To create an admin account, sign up with the designated admin email and enter 'Admin' as the branch name.</p>
                         </div>
-                        <Button type="submit" className="w-full" disabled={isLoading}>
-                             {isLoading ? 'Creating Account...' : 'Sign Up'}
+                        <Button type="submit" className="w-full" disabled={isLoading && activeTab === 'signup'}>
+                             {isLoading && activeTab === 'signup' ? 'Creating Account...' : 'Sign Up'}
                         </Button>
                     </form>
                 </TabsContent>

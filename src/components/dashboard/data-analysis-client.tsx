@@ -27,7 +27,7 @@ import { type AnalyzeDataAnomaliesInput, type AnalyzeDataAnomaliesOutput } from 
 import { useToast } from '@/hooks/use-toast';
 import { subMonths, getMonth, getYear } from 'date-fns';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, Timestamp } from 'firebase/firestore';
+import { collection, collectionGroup, query, where, Timestamp } from 'firebase/firestore';
 import { IncomeRecord, Expenditure, ServiceData } from '@/lib/types';
 
 
@@ -48,7 +48,7 @@ export default function DataAnalysisClient() {
   const incomeQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(
-      collection(firestore, 'income'),
+      collectionGroup(firestore, 'income'),
       where('serviceDate', '>=', Timestamp.fromDate(startOfTwoMonthsAgo))
     );
   }, [firestore]);
@@ -56,7 +56,7 @@ export default function DataAnalysisClient() {
   const expenditureQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(
-      collection(firestore, 'expenditures'),
+      collectionGroup(firestore, 'expenditures'),
        where('paymentDate', '>=', Timestamp.fromDate(startOfTwoMonthsAgo))
     );
   }, [firestore]);
@@ -64,7 +64,7 @@ export default function DataAnalysisClient() {
   const serviceDataQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(
-      collection(firestore, 'service_data'),
+      collectionGroup(firestore, 'service_data'),
        where('serviceDate', '>=', Timestamp.fromDate(startOfTwoMonthsAgo))
     );
   }, [firestore]);

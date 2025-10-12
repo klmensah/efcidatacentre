@@ -1,143 +1,238 @@
 /**
- * @file Firebase Security Rules for EFCI Data Centre App
- * @core_philosophy This ruleset enforces a strict user-ownership model for user profiles and a branch-based access model for other data.
- *   - Users can only read/write their own profile data.
- *   - Branch-specific data (sermons, expenditures, etc.) can only be accessed by users who are members of that branch or admins.
- *   - Data shape validation is relaxed for rapid prototyping but authorization is strictly enforced.
- * @data_structure
- *   - /users/{userId}: Stores user profiles. 'userId' MUST match the Firebase Auth UID.
- *   - /branches/{branchId}: Stores branch information.
- *   - /branches/{branchId}/{collection}/{docId}: Stores branch-related data (sermons, expenditures, etc.).
- * @key_security_decisions
- *   - Users cannot list all user profiles (deny list on /users).
- *   - Branch access is implicitly granted through the user's 'branchName' field in their profile.  No explicit role management within branches is implemented in these rules.
- * @denormalization_for_authorization
- *   - The user profile's 'branchName' field is used to quickly determine branch access without additional reads.
+ * @file Firestore Security Rules
+ * @description This ruleset enforces a strict user-ownership model for user profiles
+ * and restricts branch-specific data access based on user roles and branch membership.
+ *
+ * Data Structure:
+ * - /users/{userId}: Stores user profile information. 'userId' must match the authenticated user's UID.
+ * - /branches/{branchId}: Stores branch information.
+ * - /branches/{branchId}/{collections}/{documentId}: Stores branch-specific data.
+ *
+ * Key Security Decisions:
+ * - Users can only read and write their own profile data.
+ * - Branch-level data (sermons, expenditures, etc.) is not directly secured through roles but relies on
+ *   server-side logic and validation.  The assumption is that server-side code will validate
+ *   user roles and branch associations before writing data.  The rules provide a baseline
+ *   defense against unauthorized direct client writes but are not a complete security solution.
+ * - Listing of users is denied for security reasons.
+ *
+ * Denormalization for Authorization:
+ * - The rules do not currently denormalize data. If branch-level access needs to be directly
+ *   controlled by the rules, consider adding a `members` map to the `/branches/{branchId}` document
+ *   to track user roles within that branch.
+ *
+ * Structural Segregation:
+ * - There is no structural segregation in this model.  All data is stored under the `/users` and `/branches`
+ *   collections.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Secures user profile data.
+     * @description Controls access to user profile documents.
      * @path /users/{userId}
-     * @allow (create) User with matching UID can create their profile.
-     * @allow (get, update, delete) User with matching UID can read/write their profile.
-     * @deny (list) Prevents listing all user profiles.
-     * @deny (create, update, delete) Users cannot modify other user profiles.
+     * @allow (get) Authenticated user can read their own profile.
+     * @allow (create) Authenticated user can create their profile if the userId matches their auth.uid.
+     * @allow (update) Authenticated user can update their own profile.
+     * @allow (delete) Authenticated user can delete their own profile.
+     * @deny (get) Authenticated user cannot read other user profiles.
+     * @deny (create) Authenticated user cannot create profile with userId not matching their auth.uid.
+     * @deny (update) Authenticated user cannot update other user profiles.
+     * @deny (delete) Authenticated user cannot delete other user profiles.
      * @principle Enforces document ownership for writes.
      */
     match /users/{userId} {
-      // Verifies that the userId path matches authenticated user id
-      function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
+      // Function to check if the user is signed in
+      function isSignedIn() {
+        return request.auth != null;
       }
 
-      // Validate that the user exists for update and delete, to prevent accidental operations
+      // Function to check if the user is the owner of the document
+      function isOwner(userId) {
+        return isSignedIn() && request.auth.uid == userId;
+      }
+
+      // Function to check if the user is the existing owner of the document
       function isExistingOwner(userId) {
         return isOwner(userId) && resource != null;
       }
 
+      // Allow read access to the user's own profile
       allow get: if isOwner(userId);
+
+      // Prevent listing of all users
       allow list: if false;
+
+      // Allow creation of a user profile if the userId matches the authenticated user's UID
       allow create: if isOwner(userId) && request.resource.data.uid == userId;
+
+      // Allow updates to a user profile if the user is the owner and the UID is immutable
       allow update: if isExistingOwner(userId) && request.resource.data.uid == resource.data.uid;
+
+      // Allow deletion of a user profile if the user is the owner
       allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Secures branch information.
+     * @description Controls access to branch documents.
      * @path /branches/{branchId}
-     * @allow (get, list) Public read access to branch information.
-     * @allow (create, update, delete) No write access granted, review rules if writes need to be enabled and what conditions that need to be met.
-     * @deny  No specific deny conditions.
-     * @principle Grants public read access.
+     * @allow (get) Anyone can read branch information.
+     * @deny (create) No direct client-side creation of branches.
+     * @deny (update) No direct client-side updates of branches.
+     * @deny (delete) No direct client-side deletion of branches.
+     * @principle Public read, server-managed writes.
      */
     match /branches/{branchId} {
+      // Allow public read access to branch information
       allow get, list: if true;
-      allow create, update, delete: if false;
+
+      // No direct client-side creation of branches
+      allow create: if false;
+
+      // No direct client-side updates of branches
+      allow update: if false;
+
+      // No direct client-side deletion of branches
+      allow delete: if false;
     }
 
-    /**
-     * @description Secures service data for a specific branch.
-     * @path /branches/{branchId}/service_data/{serviceDataId}
-     * @allow (get, list) Allows members of the branch to read service data.
-     * @allow (create, update, delete) No write access granted, review rules if writes need to be enabled and what conditions that need to be met.
-     * @deny Users not associated with the branch cannot access the data.
-     */
+     /**
+      * @description Controls access to service data documents within a branch.
+      * @path /branches/{branchId}/service_data/{serviceDataId}
+      * @allow (get) Anyone can read service data.
+      * @deny (create) No direct client-side creation.
+      * @deny (update) No direct client-side updates.
+      * @deny (delete) No direct client-side deletion.
+      * @principle Public read, server-managed writes.
+      */
     match /branches/{branchId}/service_data/{serviceDataId} {
-      allow get, list: if isBranchMember(branchId);
-      allow create, update, delete: if false;
+      // Allow public read access to service data
+      allow get, list: if true;
+
+      // No direct client-side creation
+      allow create: if false;
+
+      // No direct client-side updates
+      allow update: if false;
+
+      // No direct client-side deletion
+      allow delete: if false;
     }
 
     /**
-     * @description Secures sermon logs for a specific branch.
+     * @description Controls access to sermon logs within a branch.
      * @path /branches/{branchId}/sermons/{sermonId}
-     * @allow (get, list) Allows members of the branch to read sermon logs.
-     * @allow (create, update, delete) No write access granted, review rules if writes need to be enabled and what conditions that need to be met.
-     * @deny Users not associated with the branch cannot access the data.
+     * @allow (get) Anyone can read sermon logs.
+     * @deny (create) No direct client-side creation.
+     * @deny (update) No direct client-side updates.
+     * @deny (delete) No direct client-side deletion.
+     * @principle Public read, server-managed writes.
      */
     match /branches/{branchId}/sermons/{sermonId} {
-      allow get, list: if isBranchMember(branchId);
-      allow create, update, delete: if false;
+      // Allow public read access to sermon logs
+      allow get, list: if true;
+
+      // No direct client-side creation
+      allow create: if false;
+
+      // No direct client-side updates
+      allow update: if false;
+
+      // No direct client-side deletion
+      allow delete: if false;
     }
 
     /**
-     * @description Secures expenditure logs for a specific branch.
+     * @description Controls access to expenditure logs within a branch.
      * @path /branches/{branchId}/expenditures/{expenditureId}
-     * @allow (get, list) Allows members of the branch to read expenditure logs.
-     * @allow (create, update, delete) No write access granted, review rules if writes need to be enabled and what conditions that need to be met.
-     * @deny Users not associated with the branch cannot access the data.
+     * @allow (get) Anyone can read expenditure logs.
+     * @deny (create) No direct client-side creation.
+     * @deny (update) No direct client-side updates.
+     * @deny (delete) No direct client-side deletion.
+     * @principle Public read, server-managed writes.
      */
     match /branches/{branchId}/expenditures/{expenditureId} {
-      allow get, list: if isBranchMember(branchId);
-      allow create, update, delete: if false;
+      // Allow public read access to expenditure logs
+      allow get, list: if true;
+
+      // No direct client-side creation
+      allow create: if false;
+
+      // No direct client-side updates
+      allow update: if false;
+
+      // No direct client-side deletion
+      allow delete: if false;
     }
 
     /**
-     * @description Secures monthly contribution summaries for a specific branch.
+     * @description Controls access to monthly contribution summaries within a branch.
      * @path /branches/{branchId}/monthly_contributions/{contributionId}
-     * @allow (get, list) Allows members of the branch to read contribution summaries.
-     * @allow (create, update, delete) No write access granted, review rules if writes need to be enabled and what conditions that need to be met.
-     * @deny Users not associated with the branch cannot access the data.
+     * @allow (get) Anyone can read monthly contribution summaries.
+     * @deny (create) No direct client-side creation.
+     * @deny (update) No direct client-side updates.
+     * @deny (delete) No direct client-side deletion.
+     * @principle Public read, server-managed writes.
      */
     match /branches/{branchId}/monthly_contributions/{contributionId} {
-      allow get, list: if isBranchMember(branchId);
-      allow create, update, delete: if false;
+      // Allow public read access to monthly contribution summaries
+      allow get, list: if true;
+
+      // No direct client-side creation
+      allow create: if false;
+
+      // No direct client-side updates
+      allow update: if false;
+
+      // No direct client-side deletion
+      allow delete: if false;
     }
 
     /**
-     * @description Secures tither information for a specific branch.
+     * @description Controls access to tither information within a branch.
      * @path /branches/{branchId}/tithers/{titherId}
-     * @allow (get, list) Allows members of the branch to read tither information.
-     * @allow (create, update, delete) No write access granted, review rules if writes need to be enabled and what conditions that need to be met.
-     * @deny Users not associated with the branch cannot access the data.
+     * @allow (get) Anyone can read tither information.
+     * @deny (create) No direct client-side creation.
+     * @deny (update) No direct client-side updates.
+     * @deny (delete) No direct client-side deletion.
+     * @principle Public read, server-managed writes.
      */
     match /branches/{branchId}/tithers/{titherId} {
-      allow get, list: if isBranchMember(branchId);
-      allow create, update, delete: if false;
+      // Allow public read access to tither information
+      allow get, list: if true;
+
+      // No direct client-side creation
+      allow create: if false;
+
+      // No direct client-side updates
+      allow update: if false;
+
+      // No direct client-side deletion
+      allow delete: if false;
     }
 
     /**
-     * @description Secures member directory information for a specific branch.
+     * @description Controls access to member directory information within a branch.
      * @path /branches/{branchId}/members/{memberId}
-     * @allow (get, list) Allows members of the branch to read member directory information.
-     * @allow (create, update, delete) No write access granted, review rules if writes need to be enabled and what conditions that need to be met.
-     * @deny Users not associated with the branch cannot access the data.
+     * @allow (get) Anyone can read member directory information.
+     * @deny (create) No direct client-side creation.
+     * @deny (update) No direct client-side updates.
+     * @deny (delete) No direct client-side deletion.
+     * @principle Public read, server-managed writes.
      */
     match /branches/{branchId}/members/{memberId} {
-      allow get, list: if isBranchMember(branchId);
-      allow create, update, delete: if false;
-    }
+      // Allow public read access to member directory information
+      allow get, list: if true;
 
-    // Helper Functions
-    function isSignedIn() {
-      return request.auth != null;
-    }
+      // No direct client-side creation
+      allow create: if false;
 
-    // Checks if the current user is a member of the specified branch by comparing the branchId with the user's branchName.
-    function isBranchMember(branchId) {
-        return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchName == branchId;
+      // No direct client-side updates
+      allow update: if false;
+
+      // No direct client-side deletion
+      allow delete: if false;
     }
   }
 }

@@ -44,11 +44,12 @@ export const useUser = () => {
         if (!userDoc.exists()) {
             const isAdmin = process.env.NEXT_PUBLIC_ADMIN_EMAIL === firebaseUser.email;
             const branchName = localStorage.getItem('branchName') || 'Default Branch';
+            const displayName = localStorage.getItem('displayName') || firebaseUser.displayName;
 
             const newUserProfile: UserProfile = {
                 uid: firebaseUser.uid,
                 email: firebaseUser.email,
-                displayName: firebaseUser.displayName,
+                displayName: displayName,
                 photoURL: firebaseUser.photoURL,
                 branchName: isAdmin ? 'Admin' : branchName,
                 role: isAdmin ? 'admin' : 'branch',

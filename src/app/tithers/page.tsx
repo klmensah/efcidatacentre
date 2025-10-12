@@ -24,7 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Combobox } from '@/components/ui/combobox';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, addDoc, doc, updateDoc, Timestamp, query } from 'firebase/firestore';
+import { collection, addDoc, doc, updateDoc, Timestamp, query, collectionGroup } from 'firebase/firestore';
 import { Tither, Member } from '@/lib/types';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -58,7 +58,7 @@ export default function TithersPage() {
   const tithersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     if (profile?.role === 'admin') {
-      return query(collection(firestore, 'tithers'));
+      return query(collectionGroup(firestore, 'tithers'));
     }
     if (!profile?.branchId) return null;
     return collection(firestore, 'branches', profile.branchId, 'tithers');

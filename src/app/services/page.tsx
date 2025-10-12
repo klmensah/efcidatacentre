@@ -32,7 +32,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, addDoc, doc, updateDoc, Timestamp, query } from 'firebase/firestore';
+import { collection, addDoc, doc, updateDoc, Timestamp, query, collectionGroup } from 'firebase/firestore';
 import { ServiceData } from '@/lib/types';
 import { Loader2 } from 'lucide-react';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -96,7 +96,7 @@ export default function ServicesPage() {
   const serviceRecordsQuery = useMemoFirebase(() => {
       if (!firestore) return null;
       if (profile?.role === 'admin') {
-        return query(collection(firestore, 'service_data'));
+        return query(collectionGroup(firestore, 'service_data'));
       }
       if (!profile?.branchId || profile.branchId === 'admin') return null;
       return collection(firestore, 'branches', profile.branchId, 'service_data');

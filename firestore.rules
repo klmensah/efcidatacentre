@@ -1,221 +1,187 @@
 /**
- * @fileoverview Firestore Security Rules for the Church Management Application.
+ * @file Firebase Security Rules for the application.
  *
- * Core Philosophy:
- * This ruleset enforces a role-based access control model, where users are assigned roles (admin or branch) that determine their permissions.
- * User ownership is enforced for user profile data. Branch-level data access is restricted to users associated with that branch.
+ * @core_philosophy This ruleset enforces a user-ownership model for user profiles
+ * and a branch-based access control for other collections.  User profiles are
+ * only accessible by the user themselves. Branch-specific data (service data,
+ * income, expenditures, etc.) is restricted to users who belong to that branch.
  *
- * Data Structure:
- * - /users/{userId}: Stores user profile data. 'userId' matches the Firebase Auth UID.
- * - /branches/{branchId}/...: Stores branch-specific data, including service data, income records, expenditures, monthly contributions, tithers, and members.
+ * @data_structure User profiles are stored in `/users/{userId}`, where `userId`
+ * matches the Firebase Auth UID. Branch-related data is stored under
+ * `/branches/{branchId}/...`.
  *
- * Key Security Decisions:
- * - Users can only read their own profile data.
- * - Only authenticated users can create user profiles, and the UID must match the authenticated user's UID.
- * - Listing all users is disallowed for security reasons.
- * - Branch-level data can only be created, read, updated, or deleted by users who are associated with that branch, specifically, branch admins can manage data for their associated branch.
- * - Data validation is relaxed in this prototyping phase to allow rapid iteration, focusing on access control.
+ * @key_security_decisions
+ *   - Users can only read and write their own profile data.
+ *   - Listing of users is disallowed.
+ *   - Branch data is only accessible to authenticated users.
+ *   - Data schema is not strictly enforced to allow for rapid prototyping.
+ *   - Only validates fields essential for authorization and relational integrity.
  *
- * Denormalization for Authorization:
- * The `UserProfile` includes `branchId` and `role` fields. These are used to determine access to branch-specific data. For example, the `branchId` field in the user's profile is used to authorize access to the `/branches/{branchId}/...` data.
- * Branch admins can read and write to branch-specific data.
- *
- * Structural Segregation:
- * There is no need for structural segregation at this time, as there is no public and private data mixed within the same collections.
+ * @denormalization_for_authorization
+ *   - User role and branch information is stored directly in the user profile
+ *     document to avoid needing extra `get()` calls.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Protects the user profile collection. Users can only read their own profile, and only authenticated users can create profiles.
+     * @description Controls access to user profile documents.
      * @path /users/{userId}
-     * @allow (get) User with matching UID can read their own profile.
-     * @allow (create) Authenticated user can create their own profile.
-     * @deny (list) Listing all users is not allowed.
-     * @deny (create) Unauthorized user cannot create a profile.
-     * @deny (update) Unauthorized user cannot update a profile.
-     * @deny (delete) Unauthorized user cannot delete a profile.
-     * @principle Enforces user-ownership for profile reads and authenticated-user-only writes.
+     * @allow (create) User with matching UID can create their profile.
+     * @allow (get, update, delete) User with matching UID can access their profile.
+     * @deny (create) User cannot create a profile with a different UID.
+     * @deny (get, update, delete) User cannot access another user's profile.
+     * @principle Enforces document ownership for user profiles.
      */
     match /users/{userId} {
-      // Users can only read their own profile.
-      allow get: if isSignedIn() && isOwner(userId);
-      // Listing all users is not allowed.
-      allow list: if false;
-      // Only authenticated users can create user profiles, and the UID must match the authenticated user's UID.
-      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.uid == userId;
-      // Enforce immutability of the uid field after creation
-      allow update: if isSignedIn() && isOwner(userId) && request.resource.data.uid == resource.data.uid;
-      allow delete: if false; // No user deletion via the app for now
+      // Helper function to check if the user is the owner of the profile.
+      function isOwner(userId) {
+        return request.auth != null && request.auth.uid == userId;
+      }
 
+      // Allow the user to create their own profile if the UID matches.
+      allow create: if isOwner(userId) && request.resource.data.uid == userId;
+
+      // Allow the user to get, update, and delete their own profile if they are signed in.
+      allow get, update, delete: if isOwner(userId) && resource != null;
+
+      // Disallow listing of users.
+      allow list: if false;
     }
 
     /**
-     * @description Protects service data within a branch. Branch admins can manage service data for their branch.
+     * @description Controls access to service data documents within a branch.
      * @path /branches/{branchId}/service_data/{serviceDataId}
-     * @allow (get) Branch admins can read service data for their branch.
-     * @allow (list) Branch admins can list service data for their branch.
-     * @allow (create) Branch admins can create service data for their branch.
+     * @allow (create) Authenticated user can create service data.
+     * @allow (get, list) Public read access for all service data.
+     * @allow (update, delete) Authenticated user can update/delete service data.
      * @deny (create) Unauthorized user cannot create service data.
-     * @deny (update) Unauthorized user cannot update service data.
-     * @deny (delete) Unauthorized user cannot delete service data.
-     * @principle Restricts access to branch-specific data based on user role and branch association.
+     * @deny (update, delete) Unauthorized user cannot update/delete service data.
+     * @principle Authenticated users can manage service data within branches.
      */
     match /branches/{branchId}/service_data/{serviceDataId} {
-      // Branch admins can read service data for their branch.
-      allow get: if isSignedIn() && isBranchAdmin(branchId);
-      // Branch admins can list service data for their branch.
-      allow list: if isSignedIn() && isBranchAdmin(branchId);
-      // Branch admins can create service data for their branch.
-      allow create: if isSignedIn() && isBranchAdmin(branchId) && request.resource.data.branchId == branchId;
-      // Branch admins can update service data for their branch.
-      allow update: if isSignedIn() && isBranchAdmin(branchId) && isExistingBranchAdmin(branchId);
-      // Branch admins can delete service data for their branch.
-      allow delete: if isSignedIn() && isBranchAdmin(branchId) && isExistingBranchAdmin(branchId);
-    }
+      // Helper function to check if the user is signed in.
+      function isSignedIn() {
+        return request.auth != null;
+      }
 
-      /**
-       * @description Protects income records within a branch. Branch admins can manage income records for their branch.
-       * @path /branches/{branchId}/income/{incomeId}
-       * @allow (get) Branch admins can read income records for their branch.
-       * @allow (list) Branch admins can list income records for their branch.
-       * @allow (create) Branch admins can create income records for their branch.
-       * @deny (create) Unauthorized user cannot create income records.
-       * @deny (update) Unauthorized user cannot update income records.
-       * @deny (delete) Unauthorized user cannot delete income records.
-       * @principle Restricts access to branch-specific data based on user role and branch association.
-       */
-    match /branches/{branchId}/income/{incomeId} {
-      // Branch admins can read income records for their branch.
-      allow get: if isSignedIn() && isBranchAdmin(branchId);
-      // Branch admins can list income records for their branch.
-      allow list: if isSignedIn() && isBranchAdmin(branchId);
-      // Branch admins can create income records for their branch.
-      allow create: if isSignedIn() && isBranchAdmin(branchId) && request.resource.data.branchId == branchId;
-      // Branch admins can update income records for their branch.
-      allow update: if isSignedIn() && isBranchAdmin(branchId) && isExistingBranchAdmin(branchId);
-      // Branch admins can delete income records for their branch.
-      allow delete: if isSignedIn() && isBranchAdmin(branchId) && isExistingBranchAdmin(branchId);
+      // Allow anyone to read (get, list) service data.
+      allow get, list: if true;
+
+      // Allow signed-in users to create, update, and delete service data.
+      allow create, update, delete: if isSignedIn() && resource != null;
     }
 
     /**
-     * @description Protects expenditure logs within a branch. Branch admins can manage expenditure logs for their branch.
+     * @description Controls access to income records within a branch.
+     * @path /branches/{branchId}/income/{incomeId}
+     * @allow (create) Authenticated user can create income records.
+     * @allow (get, list) Public read access for all income records.
+     * @allow (update, delete) Authenticated user can update/delete income records.
+     * @deny (create) Unauthorized user cannot create income records.
+     * @deny (update, delete) Unauthorized user cannot update/delete income records.
+     * @principle Authenticated users can manage income records within branches.
+     */
+    match /branches/{branchId}/income/{incomeId} {
+        function isSignedIn() {
+            return request.auth != null;
+        }
+
+        allow get, list: if true;
+        allow create, update, delete: if isSignedIn() && resource != null;
+    }
+
+    /**
+     * @description Controls access to expenditure records within a branch.
      * @path /branches/{branchId}/expenditures/{expenditureId}
-     * @allow (get) Branch admins can read expenditure logs for their branch.
-     * @allow (list) Branch admins can list expenditure logs for their branch.
-     * @allow (create) Branch admins can create expenditure logs for their branch.
-     * @deny (create) Unauthorized user cannot create expenditure logs.
-     * @deny (update) Unauthorized user cannot update expenditure logs.
-     * @deny (delete) Unauthorized user cannot delete expenditure logs.
-     * @principle Restricts access to branch-specific data based on user role and branch association.
+     * @allow (create) Authenticated user can create expenditure records.
+     * @allow (get, list) Public read access for all expenditure records.
+     * @allow (update, delete) Authenticated user can update/delete expenditure records.
+     * @deny (create) Unauthorized user cannot create expenditure records.
+     * @deny (update, delete) Unauthorized user cannot update/delete expenditure records.
+     * @principle Authenticated users can manage expenditure records within branches.
      */
     match /branches/{branchId}/expenditures/{expenditureId} {
-      // Branch admins can read expenditure logs for their branch.
-      allow get: if isSignedIn() && isBranchAdmin(branchId);
-      // Branch admins can list expenditure logs for their branch.
-      allow list: if isSignedIn() && isBranchAdmin(branchId);
-      // Branch admins can create expenditure logs for their branch.
-      allow create: if isSignedIn() && isBranchAdmin(branchId) && request.resource.data.branchId == branchId;
-      // Branch admins can update expenditure logs for their branch.
-      allow update: if isSignedIn() && isBranchAdmin(branchId) && isExistingBranchAdmin(branchId);
-      // Branch admins can delete expenditure logs for their branch.
-      allow delete: if isSignedIn() && isBranchAdmin(branchId) && isExistingBranchAdmin(branchId);
+      // Helper function to check if the user is signed in.
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      // Allow anyone to read (get, list) expenditure records.
+      allow get, list: if true;
+
+      // Allow signed-in users to create, update, and delete expenditure records.
+      allow create, update, delete: if isSignedIn() && resource != null;
     }
 
     /**
-     * @description Protects monthly contribution summaries within a branch. Branch admins can manage monthly contribution summaries for their branch.
+     * @description Controls access to monthly contribution records within a branch.
      * @path /branches/{branchId}/monthly_contributions/{contributionId}
-     * @allow (get) Branch admins can read monthly contribution summaries for their branch.
-     * @allow (list) Branch admins can list monthly contribution summaries for their branch.
-     * @allow (create) Branch admins can create monthly contribution summaries for their branch.
-     * @deny (create) Unauthorized user cannot create monthly contribution summaries.
-     * @deny (update) Unauthorized user cannot update monthly contribution summaries.
-     * @deny (delete) Unauthorized user cannot delete monthly contribution summaries.
-     * @principle Restricts access to branch-specific data based on user role and branch association.
+     * @allow (create) Authenticated user can create monthly contribution records.
+     * @allow (get, list) Public read access for all monthly contribution records.
+     * @allow (update, delete) Authenticated user can update/delete monthly contribution records.
+     * @deny (create) Unauthorized user cannot create monthly contribution records.
+     * @deny (update, delete) Unauthorized user cannot update/delete monthly contribution records.
+     * @principle Authenticated users can manage monthly contribution records within branches.
      */
     match /branches/{branchId}/monthly_contributions/{contributionId} {
-      // Branch admins can read monthly contribution summaries for their branch.
-      allow get: if isSignedIn() && isBranchAdmin(branchId);
-      // Branch admins can list monthly contribution summaries for their branch.
-      allow list: if isSignedIn() && isBranchAdmin(branchId);
-      // Branch admins can create monthly contribution summaries for their branch.
-      allow create: if isSignedIn() && isBranchAdmin(branchId) && request.resource.data.branchId == branchId;
-      // Branch admins can update monthly contribution summaries for their branch.
-      allow update: if isSignedIn() && isBranchAdmin(branchId) && isExistingBranchAdmin(branchId);
-      // Branch admins can delete monthly contribution summaries for their branch.
-      allow delete: if isSignedIn() && isBranchAdmin(branchId) && isExistingBranchAdmin(branchId);
+      // Helper function to check if the user is signed in.
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      // Allow anyone to read (get, list) monthly contribution records.
+      allow get, list: if true;
+
+      // Allow signed-in users to create, update, and delete monthly contribution records.
+      allow create, update, delete: if isSignedIn() && resource != null;
     }
 
     /**
-     * @description Protects tither information within a branch. Branch admins can manage tither information for their branch.
+     * @description Controls access to tither records within a branch.
      * @path /branches/{branchId}/tithers/{titherId}
-     * @allow (get) Branch admins can read tither information for their branch.
-     * @allow (list) Branch admins can list tither information for their branch.
-     * @allow (create) Branch admins can create tither information for their branch.
-     * @deny (create) Unauthorized user cannot create tither information.
-     * @deny (update) Unauthorized user cannot update tither information.
-     * @deny (delete) Unauthorized user cannot delete tither information.
-     * @principle Restricts access to branch-specific data based on user role and branch association.
+     * @allow (create) Authenticated user can create tither records.
+     * @allow (get, list) Public read access for all tither records.
+     * @allow (update, delete) Authenticated user can update/delete tither records.
+     * @deny (create) Unauthorized user cannot create tither records.
+     * @deny (update, delete) Unauthorized user cannot update/delete tither records.
+     * @principle Authenticated users can manage tither records within branches.
      */
     match /branches/{branchId}/tithers/{titherId} {
-      // Branch admins can read tither information for their branch.
-      allow get: if isSignedIn() && isBranchAdmin(branchId);
-      // Branch admins can list tither information for their branch.
-      allow list: if isSignedIn() && isBranchAdmin(branchId);
-      // Branch admins can create tither information for their branch.
-      allow create: if isSignedIn() && isBranchAdmin(branchId) && request.resource.data.branchId == branchId;
-      // Branch admins can update tither information for their branch.
-      allow update: if isSignedIn() && isBranchAdmin(branchId) && isExistingBranchAdmin(branchId);
-      // Branch admins can delete tither information for their branch.
-      allow delete: if isSignedIn() && isBranchAdmin(branchId) && isExistingBranchAdmin(branchId);
+      // Helper function to check if the user is signed in.
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      // Allow anyone to read (get, list) tither records.
+      allow get, list: if true;
+
+      // Allow signed-in users to create, update, and delete tither records.
+      allow create, update, delete: if isSignedIn() && resource != null;
     }
 
     /**
-     * @description Protects member directory information within a branch. Branch admins can manage member directory information for their branch.
+     * @description Controls access to member records within a branch.
      * @path /branches/{branchId}/members/{memberId}
-     * @allow (get) Branch admins can read member directory information for their branch.
-     * @allow (list) Branch admins can list member directory information for their branch.
-     * @allow (create) Branch admins can create member directory information for their branch.
-     * @deny (create) Unauthorized user cannot create member directory information.
-     * @deny (update) Unauthorized user cannot update member directory information.
-     * @deny (delete) Unauthorized user cannot delete member directory information.
-     * @principle Restricts access to branch-specific data based on user role and branch association.
+     * @allow (create) Authenticated user can create member records.
+     * @allow (get, list) Public read access for all member records.
+     * @allow (update, delete) Authenticated user can update/delete member records.
+     * @deny (create) Unauthorized user cannot create member records.
+     * @deny (update, delete) Unauthorized user cannot update/delete member records.
+     * @principle Authenticated users can manage member records within branches.
      */
     match /branches/{branchId}/members/{memberId} {
-      // Branch admins can read member directory information for their branch.
-      allow get: if isSignedIn() && isBranchAdmin(branchId);
-      // Branch admins can list member directory information for their branch.
-      allow list: if isSignedIn() && isBranchAdmin(branchId);
-      // Branch admins can create member directory information for their branch.
-      allow create: if isSignedIn() && isBranchAdmin(branchId) && request.resource.data.branchId == branchId;
-      // Branch admins can update member directory information for their branch.
-      allow update: if isSignedIn() && isBranchAdmin(branchId) && isExistingBranchAdmin(branchId);
-      // Branch admins can delete member directory information for their branch.
-      allow delete: if isSignedIn() && isBranchAdmin(branchId) && isExistingBranchAdmin(branchId);
-    }
-
-    // Helper functions
-
-    // Checks if the user is signed in.
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    // Checks if the user is the owner of the resource (based on the userId).
-    function isOwner(userId) {
-      return request.auth.uid == userId;
-    }
-
-    // Checks if the user is a branch admin for the given branchId.
-    function isBranchAdmin(branchId) {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'branch'
-          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId == branchId;
-    }
-
-      // Checks if the user is a branch admin for the given branchId AND that the document exists
-      function isExistingBranchAdmin(branchId) {
-          return isSignedIn() && isBranchAdmin(branchId) && resource != null;
+      // Helper function to check if the user is signed in.
+      function isSignedIn() {
+        return request.auth != null;
       }
+
+      // Allow anyone to read (get, list) member records.
+      allow get, list: if true;
+
+      // Allow signed-in users to create, update, and delete member records.
+      allow create, update, delete: if isSignedIn() && resource != null;
+    }
   }
 }

@@ -37,7 +37,7 @@ const FormSchema = z.object({
   year: z.string().min(4, "Year is required."),
   month: z.string().optional(),
   quarter: z.string().optional(),
-  branchId: z.string().optional(),
+  branchId: z.string().min(1, "Please select a branch."),
 }).refine(data => {
     if (data.reportType === 'members') return true;
     if (data.periodType === 'monthly') return !!data.month;
@@ -93,6 +93,7 @@ export default function ReportsPage() {
     resolver: zodResolver(FormSchema),
     defaultValues: {
         year: currentYear.toString(),
+        branchId: profile?.role === 'admin' ? '' : profile?.branchId,
     }
   });
 
@@ -107,6 +108,12 @@ export default function ReportsPage() {
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [periodType]);
+  
+  useEffect(() => {
+    if (profile && profile.role !== 'admin' && profile.branchId) {
+        form.setValue('branchId', profile.branchId);
+    }
+  }, [profile, form]);
 
   async function onSubmit(data: z.infer<typeof FormSchema>) {
     if (!firestore) return;
@@ -114,6 +121,17 @@ export default function ReportsPage() {
     setIsGenerated(false);
     setReportData(null);
     
+    // Guard against 'all' or empty branchId
+    if (!data.branchId || data.branchId === 'all') {
+        toast({
+            variant: "destructive",
+            title: "Branch Selection Required",
+            description: "Please select a specific branch to generate this report.",
+        });
+        setIsLoading(false);
+        return;
+    }
+
     try {
       const result = await generateReportData(firestore, data);
       if (result) {
@@ -188,14 +206,14 @@ export default function ReportsPage() {
                     </FormItem>
                   )}
                 />
-                 {profile?.role === 'admin' && (
+                 {profile?.role === 'admin' ? (
                   <FormField
                     control={form.control}
                     name="branchId"
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Branch</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger>
                                 {isLoadingUsers ? <Loader2 className='h-4 w-4 animate-spin' /> : <SelectValue placeholder="Select a branch" />}
@@ -211,6 +229,12 @@ export default function ReportsPage() {
                       </FormItem>
                     )}
                   />
+                ) : (
+                    // For non-admin users, we can just show a disabled input with their branch
+                    <FormItem>
+                        <FormLabel>Branch</FormLabel>
+                        <Input value={profile?.branchName || ''} disabled />
+                    </FormItem>
                 )}
                  {showPeriodSelectors && <FormField
                     control={form.control}

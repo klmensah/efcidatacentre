@@ -96,7 +96,7 @@ export default function DashboardPage() {
 
   const { data: incomeRecords, isLoading: isLoadingIncome } = useCollection<IncomeRecord>(incomeQuery);
   const { data: expenditureRecords, isLoading: isLoadingExpenditures } = useCollection<Expenditure>(expenditureQuery);
-  const { data: titherRecords, isLoading: isLoadingTithers } = useCollection<Tither>(tithersQuery);
+  const { data: titherRecords, isLoading: isLoadingTithers } = useCollection<Tither>(titherRecords);
   const { data: serviceRecords, isLoading: isLoadingServices } = useCollection<ServiceData>(servicesQuery);
 
   const totalIncome = useMemo(() => 
@@ -126,7 +126,7 @@ export default function DashboardPage() {
 
   const isLoadingData = isLoadingIncome || isLoadingExpenditures || isLoadingTithers || isLoadingServices;
 
-  if (isProfileLoading || isLoadingUsers) {
+  if (isProfileLoading || (profile?.role === 'admin' && isLoadingUsers)) {
     return (
       <div className="flex h-full w-full items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin" />

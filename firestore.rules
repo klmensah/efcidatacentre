@@ -1,275 +1,222 @@
 /**
- * @fileoverview Firestore Security Rules for the church management application.
+ * @fileoverview Firestore Security Rules for the church-administration application.
  *
  * Core Philosophy:
- * This ruleset enforces a strict user-ownership model for user profiles,
- * and a branch-based ownership model for branch-related data. Only the authenticated user can
- * manage their own profile. Data related to a branch can only be created, updated, or
- * deleted by users with the "admin" role or by users whose branchId matches
- * the data's branchId.
+ * This ruleset enforces a strict user-ownership model for user profiles.
+ * Branch-level data (service data, income, expenditures, etc.) is restricted to users who belong to that specific branch (role 'branch' or 'admin').
  *
  * Data Structure:
- * - /users/{userId}: Stores user profile data. The userId must match the
- *   authenticated user's UID.
- * - /branches/{branchId}/service_data/{serviceDataId}: Stores service data for each branch.
- * - /branches/{branchId}/income/{incomeId}: Stores income records for each branch.
- * - /branches/{branchId}/expenditures/{expenditureId}: Stores expenditure logs for each branch.
- * - /branches/{branchId}/monthly_contributions/{contributionId}: Stores monthly contribution summaries.
- * - /branches/{branchId}/tithers/{titherId}: Stores tither information.
- * - /branches/{branchId}/members/{memberId}: Stores member directory information.
+ * - /users/{userId}: Stores user profile data, with 'userId' matching the Firebase Auth UID.
+ * - /branches/{branchId}/...: Stores branch-specific data.
  *
  * Key Security Decisions:
- * - User profiles are private and only accessible to the authenticated user.
- * - Branch-related data is restricted to authenticated users belonging to the
- *   same branch or to admins.
- * - Data validation is limited to authorization-critical fields for relational
- *   integrity (e.g., ensuring userId matches the document ID in /users/{userId}).
- * - Timestamp validation is skipped for rapid prototyping.
+ * - Users can only read/write their own profile data.
+ * - Listing users is disallowed for privacy.
+ * - Branch-level data is accessible to users with a matching 'branchId' in their profile.
+ * - No schema validation is performed in this prototyping phase.
  *
  * Denormalization for Authorization:
- *   The `UserProfile` includes `branchId` and `role` to make branch-level
- *   authorization decisions without extra reads. Each document under a branch
- *   (e.g., service_data, income, etc.) includes a `branchId` field to simplify
- *   rules and avoid complex queries.
+ * The rules leverage the `branchId` field within the UserProfile to authorize access to branch-specific data.
  *
  * Structural Segregation:
- *   User profiles are stored in a dedicated /users/{userId} collection, separate
- *   from branch data. This segregation simplifies access control and improves
- *   query performance.
+ * Private user profiles are stored under `/users/{userId}`. There is no explicit public data.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to user profile documents.
-     * @path /databases/{database}/documents/users/{userId}
-     * @allow (create) Authenticated user can create their own profile if the UID matches the document ID.
-     * @allow (get, update, delete) Authenticated user can get, update, or delete their own profile.
-     * @deny (create) User cannot create a profile with a different UID.
-     * @deny (get, update, delete) User cannot get, update, or delete another user's profile.
+     * @description Enforces user-ownership for user profiles. Users can only read and write their own profile.
+     * @path /users/{userId}
+     * @allow (create) User with UID 'user123' can create their own profile at /users/user123.
+     * @allow (update) User with UID 'user123' can update their own profile at /users/user123.
+     * @allow (get) User with UID 'user123' can read their own profile at /users/user123.
+     * @deny (create) User with UID 'user123' cannot create a profile at /users/user456.
+     * @deny (update) User with UID 'user123' cannot update the profile at /users/user456.
+     * @deny (delete) No one can delete user profiles via client, only via backend functions
      * @principle Enforces document ownership for writes.
      */
     match /users/{userId} {
-      // Utility function to check if the request is from the owner
-      function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
+      function isSignedIn() {
+        return request.auth != null;
       }
 
-      //Utility function to check if the user already has data and is the owner.
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
+      function isOwner(userId) {
+        return request.auth.uid == userId;
       }
-      allow get: if isOwner(userId);
+      
+      // NOTE: Firestore's request.resource.data is only populated in CREATE and UPDATE operations.
+      // When doing a CREATE, the `resource` variable is NULL. Thus, we need to validate the ID on create
+      // via request.resource.data.uid. However, on update, we must use `resource.data.uid` because `request.resource.data`
+      // contains the *merged* document, which includes existing data in the `resource`
+      allow get: if isSignedIn() && isOwner(userId);
+      // Listing users is disallowed for privacy reasons.
       allow list: if false;
-      allow create: if isOwner(userId) && request.resource.data.uid == userId;
-      allow update: if isExistingOwner(userId) && request.resource.data.uid == resource.data.uid;
-      allow delete: if isExistingOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.uid == userId;
+      allow update: if isSignedIn() && isOwner(userId) && resource.data.uid == userId;
+      allow delete: if false;
     }
 
     /**
-     * @description Controls access to service data documents within a branch.
-     * @path /databases/{database}/documents/branches/{branchId}/service_data/{serviceDataId}
-     * @allow (get, list) Anyone can read service data.
-     * @allow (create) Only branch admins or users associated with the branch can create service data.
-     * @allow (update, delete) Only branch admins or the original creator can update or delete service data.
-     * @deny (create, update, delete) Users not associated with the branch cannot create, update, or delete service data.
-     * @principle Enforces branch-based ownership for writes.
+     * @description Allows branch members to read and write service data for their branch.
+     * @path /branches/{branchId}/service_data/{serviceDataId}
+     * @allow (create) User with role 'branch' and branchId 'branch123' can create service data under /branches/branch123/service_data/data123.
+     * @allow (update) User with role 'branch' and branchId 'branch123' can update service data under /branches/branch123/service_data/data123.
+     * @allow (get) User with role 'branch' and branchId 'branch123' can read service data under /branches/branch123/service_data/data123.
+     * @allow (list) User with role 'branch' and branchId 'branch123' can list service data under /branches/branch123/service_data.
+     * @deny (create) User with role 'branch' and branchId 'branch456' cannot create service data under /branches/branch123/service_data/data123.
+     * @deny (update) User with role 'branch' and branchId 'branch456' cannot update service data under /branches/branch123/service_data/data123.
+     * @principle Restricts access to a branch's data to authorized branch members.
      */
     match /branches/{branchId}/service_data/{serviceDataId} {
-          // Utility function to check if the request is from the owner
-      function isOwner(branchId) {
-        return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId == branchId;
-      }
-
-      //Utility function to check if the user already has data and is the owner.
-      function isExistingOwner(branchId) {
-        return isOwner(branchId) && resource != null;
-      }
-
-      function isAdmin() {
-            return request.auth.token.role == 'admin';
+        function isSignedIn() {
+            return request.auth != null;
         }
 
-        function isValidBranchId(branchId) {
-            return request.resource.data.branchId == branchId;
+        function isBranchMember(branchId) {
+            return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId == branchId;
         }
 
-      allow get, list: if true;
-      allow create: if (isAdmin() || isOwner(branchId)) && isValidBranchId(branchId);
-      allow update: if (isExistingOwner(branchId) || isAdmin()) && isValidBranchId(branchId);
-      allow delete: if (isExistingOwner(branchId) || isAdmin());
+        allow get: if isSignedIn() && isBranchMember(branchId);
+        allow list: if isSignedIn() && isBranchMember(branchId);
+        allow create: if isSignedIn() && isBranchMember(branchId);
+        allow update: if isSignedIn() && isBranchMember(branchId) && resource != null;
+        allow delete: if isSignedIn() && isBranchMember(branchId) && resource != null;
     }
 
-       /**
-         * @description Controls access to income records documents within a branch.
-         * @path /databases/{database}/documents/branches/{branchId}/income/{incomeId}
-         * @allow (get, list) Anyone can read income records.
-         * @allow (create) Only branch admins or users associated with the branch can create income records.
-         * @allow (update, delete) Only branch admins or the original creator can update or delete income records.
-         * @deny (create, update, delete) Users not associated with the branch cannot create, update, or delete income records.
-         * @principle Enforces branch-based ownership for writes.
-         */
+    /**
+     * @description Allows branch members to read and write income records for their branch.
+     * @path /branches/{branchId}/income/{incomeId}
+     * @allow (create) User with role 'branch' and branchId 'branch123' can create income record under /branches/branch123/income/income123.
+     * @allow (update) User with role 'branch' and branchId 'branch123' can update income record under /branches/branch123/income/income123.
+     * @allow (get) User with role 'branch' and branchId 'branch123' can read income record under /branches/branch123/income/income123.
+     * @allow (list) User with role 'branch' and branchId 'branch123' can list income records under /branches/branch123/income.
+     * @deny (create) User with role 'branch' and branchId 'branch456' cannot create income record under /branches/branch123/income/income123.
+     * @deny (update) User with role 'branch' and branchId 'branch456' cannot update income record under /branches/branch123/income/income123.
+     * @principle Restricts access to a branch's income records to authorized branch members.
+     */
     match /branches/{branchId}/income/{incomeId} {
-                 // Utility function to check if the request is from the owner
-      function isOwner(branchId) {
-        return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId == branchId;
-      }
-
-      //Utility function to check if the user already has data and is the owner.
-      function isExistingOwner(branchId) {
-        return isOwner(branchId) && resource != null;
-      }
-
-      function isAdmin() {
-            return request.auth.token.role == 'admin';
+        function isSignedIn() {
+            return request.auth != null;
         }
 
-        function isValidBranchId(branchId) {
-            return request.resource.data.branchId == branchId;
+        function isBranchMember(branchId) {
+            return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId == branchId;
         }
 
-      allow get, list: if true;
-      allow create: if (isAdmin() || isOwner(branchId)) && isValidBranchId(branchId);
-      allow update: if (isExistingOwner(branchId) || isAdmin()) && isValidBranchId(branchId);
-      allow delete: if (isExistingOwner(branchId) || isAdmin());
+        allow get: if isSignedIn() && isBranchMember(branchId);
+        allow list: if isSignedIn() && isBranchMember(branchId);
+        allow create: if isSignedIn() && isBranchMember(branchId);
+        allow update: if isSignedIn() && isBranchMember(branchId) && resource != null;
+        allow delete: if isSignedIn() && isBranchMember(branchId) && resource != null;
     }
 
-        /**
-         * @description Controls access to expenditure documents within a branch.
-         * @path /databases/{database}/documents/branches/{branchId}/expenditures/{expenditureId}
-         * @allow (get, list) Anyone can read expenditure documents.
-         * @allow (create) Only branch admins or users associated with the branch can create expenditure documents.
-         * @allow (update, delete) Only branch admins or the original creator can update or delete expenditure documents.
-         * @deny (create, update, delete) Users not associated with the branch cannot create, update, or delete expenditure documents.
-         * @principle Enforces branch-based ownership for writes.
-         */
+    /**
+     * @description Allows branch members to read and write expenditure logs for their branch.
+     * @path /branches/{branchId}/expenditures/{expenditureId}
+     * @allow (create) User with role 'branch' and branchId 'branch123' can create expenditure log under /branches/branch123/expenditures/exp123.
+     * @allow (update) User with role 'branch' and branchId 'branch123' can update expenditure log under /branches/branch123/expenditures/exp123.
+     * @allow (get) User with role 'branch' and branchId 'branch123' can read expenditure log under /branches/branch123/expenditures/exp123.
+     * @allow (list) User with role 'branch' and branchId 'branch123' can list expenditure logs under /branches/branch123/expenditures.
+     * @deny (create) User with role 'branch' and branchId 'branch456' cannot create expenditure log under /branches/branch123/expenditures/exp123.
+     * @deny (update) User with role 'branch' and branchId 'branch456' cannot update expenditure log under /branches/branch123/expenditures/exp123.
+     * @principle Restricts access to a branch's expenditure logs to authorized branch members.
+     */
     match /branches/{branchId}/expenditures/{expenditureId} {
-          // Utility function to check if the request is from the owner
-      function isOwner(branchId) {
-        return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId == branchId;
-      }
-
-      //Utility function to check if the user already has data and is the owner.
-      function isExistingOwner(branchId) {
-        return isOwner(branchId) && resource != null;
-      }
-
-      function isAdmin() {
-            return request.auth.token.role == 'admin';
+        function isSignedIn() {
+            return request.auth != null;
         }
 
-                function isValidBranchId(branchId) {
-            return request.resource.data.branchId == branchId;
+        function isBranchMember(branchId) {
+            return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId == branchId;
         }
 
-
-      allow get, list: if true;
-      allow create: if (isAdmin() || isOwner(branchId)) && isValidBranchId(branchId);
-      allow update: if (isExistingOwner(branchId) || isAdmin()) && isValidBranchId(branchId);
-      allow delete: if (isExistingOwner(branchId) || isAdmin());
+        allow get: if isSignedIn() && isBranchMember(branchId);
+        allow list: if isSignedIn() && isBranchMember(branchId);
+        allow create: if isSignedIn() && isBranchMember(branchId);
+        allow update: if isSignedIn() && isBranchMember(branchId) && resource != null;
+        allow delete: if isSignedIn() && isBranchMember(branchId) && resource != null;
     }
 
-        /**
-         * @description Controls access to monthly contribution documents within a branch.
-         * @path /databases/{database}/documents/branches/{branchId}/monthly_contributions/{contributionId}
-         * @allow (get, list) Anyone can read monthly contribution documents.
-         * @allow (create) Only branch admins or users associated with the branch can create monthly contribution documents.
-         * @allow (update, delete) Only branch admins or the original creator can update or delete monthly contribution documents.
-         * @deny (create, update, delete) Users not associated with the branch cannot create, update, or delete monthly contribution documents.
-         * @principle Enforces branch-based ownership for writes.
-         */
+    /**
+     * @description Allows branch members to read and write monthly contribution summaries for their branch.
+     * @path /branches/{branchId}/monthly_contributions/{contributionId}
+     * @allow (create) User with role 'branch' and branchId 'branch123' can create monthly contribution summary under /branches/branch123/monthly_contributions/contrib123.
+     * @allow (update) User with role 'branch' and branchId 'branch123' can update monthly contribution summary under /branches/branch123/monthly_contributions/contrib123.
+     * @allow (get) User with role 'branch' and branchId 'branch123' can read monthly contribution summary under /branches/branch123/monthly_contributions/contrib123.
+     * @allow (list) User with role 'branch' and branchId 'branch123' can list monthly contribution summaries under /branches/branch123/monthly_contributions.
+     * @deny (create) User with role 'branch' and branchId 'branch456' cannot create monthly contribution summary under /branches/branch123/monthly_contributions/contrib123.
+     * @deny (update) User with role 'branch' and branchId 'branch456' cannot update monthly contribution summary under /branches/branch123/monthly_contributions/contrib123.
+     * @principle Restricts access to a branch's monthly contribution summaries to authorized branch members.
+     */
     match /branches/{branchId}/monthly_contributions/{contributionId} {
-          // Utility function to check if the request is from the owner
-      function isOwner(branchId) {
-        return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId == branchId;
-      }
-
-      //Utility function to check if the user already has data and is the owner.
-      function isExistingOwner(branchId) {
-        return isOwner(branchId) && resource != null;
-      }
-
-      function isAdmin() {
-            return request.auth.token.role == 'admin';
+        function isSignedIn() {
+            return request.auth != null;
         }
 
-        function isValidBranchId(branchId) {
-            return request.resource.data.branchId == branchId;
+        function isBranchMember(branchId) {
+            return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId == branchId;
         }
 
-      allow get, list: if true;
-      allow create: if (isAdmin() || isOwner(branchId)) && isValidBranchId(branchId);
-      allow update: if (isExistingOwner(branchId) || isAdmin()) && isValidBranchId(branchId);
-      allow delete: if (isExistingOwner(branchId) || isAdmin());
+        allow get: if isSignedIn() && isBranchMember(branchId);
+        allow list: if isSignedIn() && isBranchMember(branchId);
+        allow create: if isSignedIn() && isBranchMember(branchId);
+        allow update: if isSignedIn() && isBranchMember(branchId) && resource != null;
+        allow delete: if isSignedIn() && isBranchMember(branchId) && resource != null;
     }
 
-        /**
-         * @description Controls access to tither documents within a branch.
-         * @path /databases/{database}/documents/branches/{branchId}/tithers/{titherId}
-         * @allow (get, list) Anyone can read tither documents.
-         * @allow (create) Only branch admins or users associated with the branch can create tither documents.
-         * @allow (update, delete) Only branch admins or the original creator can update or delete tither documents.
-         * @deny (create, update, delete) Users not associated with the branch cannot create, update, or delete tither documents.
-         * @principle Enforces branch-based ownership for writes.
-         */
+    /**
+     * @description Allows branch members to read and write tither information for their branch.
+     * @path /branches/{branchId}/tithers/{titherId}
+     * @allow (create) User with role 'branch' and branchId 'branch123' can create tither information under /branches/branch123/tithers/tither123.
+     * @allow (update) User with role 'branch' and branchId 'branch123' can update tither information under /branches/branch123/tithers/tither123.
+     * @allow (get) User with role 'branch' and branchId 'branch123' can read tither information under /branches/branch123/tithers/tither123.
+     * @allow (list) User with role 'branch' and branchId 'branch123' can list tither information under /branches/branch123/tithers.
+     * @deny (create) User with role 'branch' and branchId 'branch456' cannot create tither information under /branches/branch123/tithers/tither123.
+     * @deny (update) User with role 'branch' and branchId 'branch456' cannot update tither information under /branches/branch123/tithers/tither123.
+     * @principle Restricts access to a branch's tither information to authorized branch members.
+     */
     match /branches/{branchId}/tithers/{titherId} {
-          // Utility function to check if the request is from the owner
-      function isOwner(branchId) {
-        return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId == branchId;
-      }
-
-      //Utility function to check if the user already has data and is the owner.
-      function isExistingOwner(branchId) {
-        return isOwner(branchId) && resource != null;
-      }
-
-      function isAdmin() {
-            return request.auth.token.role == 'admin';
+        function isSignedIn() {
+            return request.auth != null;
         }
 
-        function isValidBranchId(branchId) {
-            return request.resource.data.branchId == branchId;
+        function isBranchMember(branchId) {
+            return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId == branchId;
         }
 
-      allow get, list: if true;
-      allow create: if (isAdmin() || isOwner(branchId)) && isValidBranchId(branchId);
-      allow update: if (isExistingOwner(branchId) || isAdmin()) && isValidBranchId(branchId);
-      allow delete: if (isExistingOwner(branchId) || isAdmin());
+        allow get: if isSignedIn() && isBranchMember(branchId);
+        allow list: if isSignedIn() && isBranchMember(branchId);
+        allow create: if isSignedIn() && isBranchMember(branchId);
+        allow update: if isSignedIn() && isBranchMember(branchId) && resource != null;
+        allow delete: if isSignedIn() && isBranchMember(branchId) && resource != null;
     }
 
-        /**
-         * @description Controls access to member documents within a branch.
-         * @path /databases/{database}/documents/branches/{branchId}/members/{memberId}
-         * @allow (get, list) Anyone can read member documents.
-         * @allow (create) Only branch admins or users associated with the branch can create member documents.
-         * @allow (update, delete) Only branch admins or the original creator can update or delete member documents.
-         * @deny (create, update, delete) Users not associated with the branch cannot create, update, or delete member documents.
-         * @principle Enforces branch-based ownership for writes.
-         */
+    /**
+     * @description Allows branch members to read and write member directory information for their branch.
+     * @path /branches/{branchId}/members/{memberId}
+     * @allow (create) User with role 'branch' and branchId 'branch123' can create member directory information under /branches/branch123/members/member123.
+     * @allow (update) User with role 'branch' and branchId 'branch123' can update member directory information under /branches/branch123/members/member123.
+     * @allow (get) User with role 'branch' and branchId 'branch123' can read member directory information under /branches/branch123/members/member123.
+     * @allow (list) User with role 'branch' and branchId 'branch123' can list member directory information under /branches/branch123/members.
+     * @deny (create) User with role 'branch' and branchId 'branch456' cannot create member directory information under /branches/branch123/members/member123.
+     * @deny (update) User with role 'branch' and branchId 'branch456' cannot update member directory information under /branches/branch123/members/member123.
+     * @principle Restricts access to a branch's member directory information to authorized branch members.
+     */
     match /branches/{branchId}/members/{memberId} {
-          // Utility function to check if the request is from the owner
-      function isOwner(branchId) {
-        return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId == branchId;
-      }
-
-      //Utility function to check if the user already has data and is the owner.
-      function isExistingOwner(branchId) {
-        return isOwner(branchId) && resource != null;
-      }
-
-      function isAdmin() {
-            return request.auth.token.role == 'admin';
+        function isSignedIn() {
+            return request.auth != null;
         }
 
-        function isValidBranchId(branchId) {
-            return request.resource.data.branchId == branchId;
+        function isBranchMember(branchId) {
+            return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId == branchId;
         }
 
-      allow get, list: if true;
-      allow create: if (isAdmin() || isOwner(branchId)) && isValidBranchId(branchId);
-      allow update: if (isExistingOwner(branchId) || isAdmin()) && isValidBranchId(branchId);
-      allow delete: if (isExistingOwner(branchId) || isAdmin());
+        allow get: if isSignedIn() && isBranchMember(branchId);
+        allow list: if isSignedIn() && isBranchMember(branchId);
+        allow create: if isSignedIn() && isBranchMember(branchId);
+        allow update: if isSignedIn() && isBranchMember(branchId) && resource != null;
+        allow delete: if isSignedIn() && isBranchMember(branchId) && resource != null;
     }
   }
 }

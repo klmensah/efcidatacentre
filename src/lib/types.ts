@@ -1,78 +1,94 @@
 
-export interface ServiceRecord {
-    id: string;
-    date: string;
-    type: 'Sunday Service' | 'Midweek Service' | 'Special Event';
-    income: {
-      offerings: number;
-      tithes: number;
-    };
-    attendance: {
-      male: number;
-      female: number;
-      children: number;
-      firstTimers: number;
-      salvationDecisions: number;
-    };
-  }
-  
-  export interface Sermon {
-    id: string;
-    preacher: string;
-    branch: string;
-    title: string;
-    anchorScripture: string;
-    summary: string;
-    aiSummary?: string;
-    aiActionItems?: string[];
-  }
-  
-  export interface Expenditure {
-    id: string;
-    type: string;
-    approvalDate: string;
-    amount: number;
-    description: string;
-    receiptNumber: string;
-    paymentDate: string;
-    approver: string;
-    remarks?: string;
-  }
-  
-  export interface MonthlyContribution {
-    id: string;
-    month: string;
-    year: number;
-    totalIncome: number;
-    percentage: number;
-    amountDeposited: number;
-    depositDate: string;
-    receiptNumber: string;
-    depositedBy: string;
-  }
-  
-  export interface Tither {
-    id: string;
-    date: string;
+export type Sermon = {
+  title: string;
+  anchorScripture: string;
+  summary: string;
+  aiSummary?: string;
+  aiActionItems?: string[];
+};
+
+export type ServiceData = {
+  id?: string;
+  serviceDate: any; // Can be Timestamp or string
+  serviceType: 'sunday_service' | 'teaching_service' | 'prayer_service' | 'all_night_miracle_service' | 'convention';
+  branchId: string;
+  preacher: string;
+  attendance: {
+    male: number;
+    female: number;
+    children: number;
+    firstTimers: number;
+    salvationDecisions: number;
+    total: number;
+  };
+  sermon: Sermon;
+  remarks?: string;
+};
+
+export type Expenditure = {
+  id?: string;
+  branchId: string;
+  expenditureType: 'equipment' | 'light_bill' | 'water_bill' | 'decor' | 'salaries' | 'maintenance' | 'miscellaneous' | 'other';
+  approvalDate: any;
+  amount: number;
+  description: string;
+  receiptNumber?: string;
+  paymentDate: any;
+  approvedBy: string;
+  remarks?: string;
+};
+
+export type MonthlyContribution = {
+  id?: string;
+  branchId: string;
+  monthYear: any;
+  totalIncome: number;
+  contributionAmount: number;
+  depositDate: any;
+  receiptNumber: string;
+  depositedBy: string;
+};
+
+export type Tither = {
+  id?: string;
+  branchId: string;
+  date: any;
+  name: string;
+  amount: number;
+};
+
+export type Member = {
+  id?: string;
+  branchId: string;
+  membershipNumber: string;
+  fullName: string;
+  address: string;
+  dateOfBirth: any;
+  contact: {
+    phone: string;
+    email?: string;
+  };
+  nextOfKin: {
     name: string;
-    amount: number;
-  }
-  
-  export interface Member {
-    id: string;
-    membershipNumber: string;
-    fullName: string;
-    address: string;
-    dateOfBirth: string;
-    contact: {
-      phone: string;
-      email?: string;
-    };
-    nextOfKin: {
-      name: string;
-      phone: string;
-    };
-    department?: string;
-    passportPhotoUrl?: string;
-  }
-  
+    phone: string;
+  };
+  department?: string;
+  passportPhotoUrl?: string;
+};
+
+export type IncomeRecord = {
+  id?: string;
+  branchId: string;
+  serviceDate: any;
+  serviceType: 'sunday_service' | 'teaching_service' | 'prayer_service' | 'all_night_miracle_service' | 'convention';
+  firstOffering: number;
+  secondOffering: number;
+  childrenOffering: number;
+  tithes: number;
+  covenantOffering: number;
+  thanksgivingOffering: number;
+  specialDonations: number;
+  depositDate: any;
+  paymentMethod: 'cash' | 'bank_transfer' | 'cheque' | 'momo_transfer';
+  paymentReference?: string;
+};

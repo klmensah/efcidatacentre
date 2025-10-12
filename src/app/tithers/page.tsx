@@ -5,8 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from "date-fns"
-import { Calendar as CalendarIcon, UserPlus, Pencil, X } from "lucide-react"
-
+import { Calendar as CalendarIcon, UserPlus, Pencil, X, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from '@/components/ui/button';
 import {
@@ -24,9 +23,12 @@ import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Combobox } from '@/components/ui/combobox';
-import { useAppStore } from '@/hooks/use-store';
-import AccessDenied from '@/components/access-denied';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, addDoc, doc, updateDoc, Timestamp } from 'firebase/firestore';
+import { Tither, Member } from '@/lib/types';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
+
 
 const FormSchema = z.object({
   date: z.date({ required_error: "A date is required." }),
@@ -44,60 +46,91 @@ const defaultFormValues: Partial<TitherFormValues> = {
 export default function TithersPage() {
   const { toast } = useToast();
   const { profile } = useUser();
-  const userRole = profile?.role;
-  const { tithers, addTither, updateTither, members } = useAppStore();
-  const [editingTitherIndex, setEditingTitherIndex] = useState<number | null>(null);
+  const firestore = useFirestore();
+  const [editingRecord, setEditingRecord] = useState<Tither | null>(null);
   const [isDatePickerOpen, setDatePickerOpen] = useState(false);
 
   const form = useForm<TitherFormValues>({
     resolver: zodResolver(FormSchema),
     defaultValues: defaultFormValues,
   });
-  
-  const isEditing = editingTitherIndex !== null;
 
-  const memberOptions = useMemo(() => members.map(member => ({
+  const tithersQuery = useMemoFirebase(() => {
+    if (!firestore || !profile?.branchId) return null;
+    return collection(firestore, 'branches', profile.branchId, 'tithers');
+  }, [firestore, profile?.branchId]);
+
+  const { data: tithers, isLoading: isLoadingTithers } = useCollection<Tither>(tithersQuery);
+
+  const membersQuery = useMemoFirebase(() => {
+    if (!firestore || !profile?.branchId) return null;
+    return collection(firestore, 'branches', profile.branchId, 'members');
+  }, [firestore, profile?.branchId]);
+
+  const { data: members } = useCollection<Member>(membersQuery);
+  
+  const isEditing = editingRecord !== null;
+
+  const memberOptions = useMemo(() => members?.map(member => ({
     label: member.fullName,
     value: member.fullName,
-  })), [members]);
+  })) || [], [members]);
 
-  function handleEdit(index: number) {
-    if (userRole === 'admin') return;
-    const titherToEdit = tithers[index];
-    setEditingTitherIndex(index);
+  function handleEdit(record: Tither) {
+    if (profile?.role === 'admin' || !record.id) return;
+    setEditingRecord(record);
     form.reset({
-        ...titherToEdit,
-        date: new Date(titherToEdit.date) // convert date string back to Date object
+        ...record,
+        date: (record.date as Timestamp).toDate()
     });
   }
 
   function handleCancelEdit() {
-    setEditingTitherIndex(null);
+    setEditingRecord(null);
     form.reset(defaultFormValues);
   }
 
   function onSubmit(data: TitherFormValues) {
-    const newTitherRecord = {
-        id: isEditing ? tithers[editingTitherIndex!].id : new Date().toISOString(),
-        date: format(data.date, 'yyyy-MM-dd'),
-        name: data.name,
-        amount: data.amount,
-    };
+    if (!firestore || !profile?.branchId) return;
 
-    if (isEditing) {
-        updateTither(editingTitherIndex!, newTitherRecord);
-        toast({
-            title: "Tither Updated",
-            description: `Record for ${data.name} has been updated.`
-        });
-        handleCancelEdit();
+    const recordData = { ...data, branchId: profile.branchId };
+
+    if (isEditing && editingRecord?.id) {
+        const docRef = doc(firestore, 'branches', profile.branchId, 'tithers', editingRecord.id);
+        updateDoc(docRef, recordData)
+            .then(() => {
+                toast({
+                    title: "Tither Updated",
+                    description: `Record for ${data.name} has been updated.`
+                });
+                handleCancelEdit();
+            })
+            .catch(serverError => {
+                const permissionError = new FirestorePermissionError({
+                    path: docRef.path,
+                    operation: 'update',
+                    requestResourceData: recordData,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            });
     } else {
-        addTither(newTitherRecord);
-        toast({
-          title: "Tither Added",
-          description: `${data.name} has been added to the tithers list.`,
-        });
-        form.reset(defaultFormValues);
+        const collectionRef = collection(firestore, 'branches', profile.branchId, 'tithers');
+        addDoc(collectionRef, recordData)
+            .then(() => {
+                toast({
+                  title: "Tither Added",
+                  description: `${data.name} has been added to the tithers list.`,
+                });
+                form.reset(defaultFormValues);
+            })
+            .catch(serverError => {
+                 const permissionError = new FirestorePermissionError({
+                    path: collectionRef.path,
+                    operation: 'create',
+                    requestResourceData: recordData,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            });
     }
   }
 
@@ -105,7 +138,7 @@ export default function TithersPage() {
     <div className="flex flex-col gap-8">
       <h1 className="text-3xl font-headline font-bold">Tither Management</h1>
       <div className="grid lg:grid-cols-3 gap-8 items-start">
-        {userRole === 'branch' ? (
+        {profile?.role === 'branch' ? (
           <div className="lg:col-span-1">
               <Card>
                   <CardHeader>
@@ -148,7 +181,7 @@ export default function TithersPage() {
                                           toYear={new Date().getFullYear()}
                                           selected={field.value}
                                           onSelect={(date) => {
-                                              field.onChange(date)
+                                              field.onChange(date!)
                                               setDatePickerOpen(false)
                                           }}
                                           disabled={(date) =>
@@ -200,40 +233,50 @@ export default function TithersPage() {
               </Card>
           </div>
         ) : <div className="lg:col-span-1" />}
-        <div className={cn("lg:col-span-2", userRole === 'admin' && 'lg:col-span-3')}>
+        <div className={cn("lg:col-span-2", profile?.role === 'admin' && 'lg:col-span-3')}>
             <Card>
                 <CardHeader>
                     <CardTitle className="font-headline">Tithers List</CardTitle>
-                    {userRole === 'admin' && <CardDescription>Consolidated view of all branch tithers. Data entry is disabled.</CardDescription>}
+                    {profile?.role === 'admin' && <CardDescription>Consolidated view of all branch tithers. Data entry is disabled.</CardDescription>}
                 </CardHeader>
                 <CardContent>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Date</TableHead>
-                                <TableHead>Name</TableHead>
+                    {isLoadingTithers ? (
+                        <div className="flex justify-center items-center h-40">
+                            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                        </div>
+                    ) : tithers && tithers.length > 0 ? (
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Date</TableHead>
+                                    <TableHead>Name</TableHead>
 
-                                <TableHead className="text-right">Amount</TableHead>
-                                {userRole === 'branch' && <TableHead className='text-right'>Actions</TableHead>}
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {tithers.map((tither, index) => (
-                                <TableRow key={tither.id} onDoubleClick={() => handleEdit(index)} className={userRole === 'branch' ? "cursor-pointer" : ""}>
-                                    <TableCell>{format(new Date(tither.date), "PPP")}</TableCell>
-                                    <TableCell className="font-medium">{tither.name}</TableCell>
-                                    <TableCell className="text-right">GH₵{tither.amount.toFixed(2)}</TableCell>
-                                    {userRole === 'branch' && (
-                                      <TableCell className="text-right">
-                                          <Button variant="ghost" size="icon" onClick={() => handleEdit(index)}>
-                                              <Pencil className="h-4 w-4" />
-                                          </Button>
-                                      </TableCell>
-                                    )}
+                                    <TableHead className="text-right">Amount</TableHead>
+                                    {profile?.role === 'branch' && <TableHead className='text-right'>Actions</TableHead>}
                                 </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
+                            </TableHeader>
+                            <TableBody>
+                                {tithers.map((tither) => (
+                                    <TableRow key={tither.id} onDoubleClick={() => handleEdit(tither)} className={profile?.role === 'branch' ? "cursor-pointer" : ""}>
+                                        <TableCell>{format((tither.date as Timestamp).toDate(), "PPP")}</TableCell>
+                                        <TableCell className="font-medium">{tither.name}</TableCell>
+                                        <TableCell className="text-right">GH₵{tither.amount.toFixed(2)}</TableCell>
+                                        {profile?.role === 'branch' && (
+                                        <TableCell className="text-right">
+                                            <Button variant="ghost" size="icon" onClick={() => handleEdit(tither)}>
+                                                <Pencil className="h-4 w-4" />
+                                            </Button>
+                                        </TableCell>
+                                        )}
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    ) : (
+                        <div className="text-center py-12 text-muted-foreground">
+                            No tithers recorded yet.
+                        </div>
+                    )}
                 </CardContent>
             </Card>
         </div>
@@ -241,5 +284,3 @@ export default function TithersPage() {
     </div>
   );
 }
-
-    

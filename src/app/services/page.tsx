@@ -31,14 +31,16 @@ import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { useAppStore } from '@/hooks/use-store';
-import AccessDenied from '@/components/access-denied';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, addDoc, doc, updateDoc, Timestamp } from 'firebase/firestore';
+import { ServiceData } from '@/lib/types';
+import { Loader2 } from 'lucide-react';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 const FormSchema = z.object({
   serviceDate: z.date({ required_error: "A service date is required." }),
   serviceType: z.enum(['sunday_service', 'teaching_service', 'prayer_service', 'all_night_miracle_service', 'convention']),
-  branch: z.string().min(2, 'Branch name is required.'),
   preacher: z.string().min(2, 'Preacher name is required.'),
   attendance: z.object({
     male: z.coerce.number().min(0),
@@ -56,10 +58,9 @@ const FormSchema = z.object({
   remarks: z.string().optional(),
 });
 
-type ServiceRecord = z.infer<typeof FormSchema>;
+type ServiceFormValues = z.infer<typeof FormSchema>;
 
-const defaultFormValues: Partial<ServiceRecord> = {
-    branch: '',
+const defaultFormValues: Partial<ServiceFormValues> = {
     preacher: '',
     attendance: {
         male: 0,
@@ -80,17 +81,23 @@ const defaultFormValues: Partial<ServiceRecord> = {
 export default function ServicesPage() {
   const { toast } = useToast();
   const { profile } = useUser();
-  const userRole = profile?.role;
-  const { serviceRecords, addServiceRecord, updateServiceRecord } = useAppStore();
-  const [editingRecordIndex, setEditingRecordIndex] = useState<number | null>(null);
+  const firestore = useFirestore();
+  const [editingRecord, setEditingRecord] = useState<ServiceData | null>(null);
   const [isDatePickerOpen, setDatePickerOpen] = useState(false);
   
-  const form = useForm<z.infer<typeof FormSchema>>({
+  const form = useForm<ServiceFormValues>({
     resolver: zodResolver(FormSchema),
     defaultValues: defaultFormValues,
   });
 
-  const isEditing = editingRecordIndex !== null;
+  const isEditing = editingRecord !== null;
+
+  const serviceRecordsQuery = useMemoFirebase(() => {
+      if (!firestore || !profile?.branchId) return null;
+      return collection(firestore, 'branches', profile.branchId, 'service_data');
+  }, [firestore, profile?.branchId]);
+
+  const { data: serviceRecords, isLoading: isLoadingRecords } = useCollection<ServiceData>(serviceRecordsQuery);
 
   const male = form.watch("attendance.male");
   const female = form.watch("attendance.female");
@@ -101,33 +108,74 @@ export default function ServicesPage() {
     form.setValue('attendance.total', total);
   }, [male, female, children, form]);
 
-  function handleEdit(index: number) {
-    if (userRole === 'admin') return;
-    const recordToEdit = serviceRecords[index];
-    setEditingRecordIndex(index);
-    form.reset(recordToEdit);
+  useEffect(() => {
+    if (profile?.branchName) {
+      form.setValue('branch', profile.branchName);
+    }
+  }, [profile?.branchName, form]);
+
+  function handleEdit(record: ServiceData) {
+    if (profile?.role === 'admin' || !record.id) return;
+    setEditingRecord(record);
+    const formData = {
+        ...record,
+        serviceDate: (record.serviceDate as Timestamp).toDate(),
+    };
+    delete (formData as any).id;
+    delete (formData as any).branchId;
+    form.reset(formData as ServiceFormValues);
   }
 
   function handleCancelEdit() {
-    setEditingRecordIndex(null);
+    setEditingRecord(null);
     form.reset(defaultFormValues as any);
   }
 
-  function onSubmit(data: z.infer<typeof FormSchema>) {
-    if (isEditing) {
-        updateServiceRecord(editingRecordIndex, data);
-        toast({
-            title: "Record Updated",
-            description: `Service log for ${format(data.serviceDate, "PPP")} has been updated.`
-        });
-        handleCancelEdit();
+  function onSubmit(data: ServiceFormValues) {
+    if (!firestore || !profile?.branchId) return;
+
+    const recordData: Omit<ServiceData, 'id'> = {
+        ...data,
+        branchId: profile.branchId,
+        branch: profile.branchName || 'Unknown',
+    };
+
+    if (isEditing && editingRecord?.id) {
+        const docRef = doc(firestore, 'branches', profile.branchId, 'service_data', editingRecord.id);
+        updateDoc(docRef, recordData)
+            .then(() => {
+                toast({
+                    title: "Record Updated",
+                    description: `Service log for ${format(data.serviceDate, "PPP")} has been updated.`
+                });
+                handleCancelEdit();
+            })
+            .catch(serverError => {
+                const permissionError = new FirestorePermissionError({
+                    path: docRef.path,
+                    operation: 'update',
+                    requestResourceData: recordData,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            });
     } else {
-        addServiceRecord(data);
-        toast({
-          title: "Service Logged",
-          description: `Service for ${format(data.serviceDate, "PPP")} has been successfully logged.`,
-        });
-        form.reset(defaultFormValues as any);
+        const collectionRef = collection(firestore, 'branches', profile.branchId, 'service_data');
+        addDoc(collectionRef, recordData)
+            .then(() => {
+                toast({
+                  title: "Service Logged",
+                  description: `Service for ${format(data.serviceDate, "PPP")} has been successfully logged.`,
+                });
+                form.reset(defaultFormValues as any);
+            })
+            .catch(serverError => {
+                 const permissionError = new FirestorePermissionError({
+                    path: collectionRef.path,
+                    operation: 'create',
+                    requestResourceData: recordData,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            });
     }
   }
 
@@ -135,7 +183,7 @@ export default function ServicesPage() {
     <div className="flex flex-col gap-8">
         <h1 className="text-3xl font-headline font-bold">Service Data Logging</h1>
         
-        {userRole === 'branch' ? (
+        {profile?.role === 'branch' ? (
           <Card className="flex-1">
               <CardHeader>
                   <CardTitle className="font-headline">{isEditing ? 'Edit Service Log' : 'Log New Service'}</CardTitle>
@@ -154,7 +202,7 @@ export default function ServicesPage() {
                                           <FormItem className="flex flex-col"><FormLabel>Service Date</FormLabel><Popover open={isDatePickerOpen} onOpenChange={setDatePickerOpen}><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
                                               {field.value ? (format(field.value, "PPP")) : (<span>Pick a date</span>)}
                                               <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                                              </Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={(date) => { field.onChange(date); setDatePickerOpen(false); }} disabled={(date) => date > new Date() || date < new Date("1900-01-01")} captionLayout="dropdown-buttons" fromYear={new Date().getFullYear() - 10} toYear={new Date().getFullYear()} initialFocus /></PopoverContent></Popover><FormMessage /></FormItem>
+                                              </Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={(date) => { field.onChange(date!); setDatePickerOpen(false); }} disabled={(date) => date > new Date() || date < new Date("1900-01-01")} captionLayout="dropdown-buttons" fromYear={new Date().getFullYear() - 10} toYear={new Date().getFullYear()} initialFocus /></PopoverContent></Popover><FormMessage /></FormItem>
                                       )} />
                                       <FormField control={form.control} name="serviceType" render={({ field }) => (
                                           <FormItem><FormLabel>Service Type</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select a service type" /></SelectTrigger></FormControl><SelectContent>
@@ -166,7 +214,7 @@ export default function ServicesPage() {
                                           </SelectContent></Select><FormMessage /></FormItem>
                                       )} />
                                       <FormField control={form.control} name="branch" render={({ field }) => (
-                                          <FormItem><FormLabel>Branch</FormLabel><FormControl><Input placeholder="e.g., Headquarters" {...field} /></FormControl><FormMessage /></FormItem>
+                                          <FormItem><FormLabel>Branch</FormLabel><FormControl><Input placeholder="e.g., Headquarters" {...field} readOnly /></FormControl><FormMessage /></FormItem>
                                       )} />
                                       <FormField control={form.control} name="preacher" render={({ field }) => (
                                           <FormItem><FormLabel>Preacher</FormLabel><FormControl><Input placeholder="e.g., Rev. John Doe" {...field} /></FormControl><FormMessage /></FormItem>
@@ -238,11 +286,15 @@ export default function ServicesPage() {
           </Card>
         ) : null}
 
-        {serviceRecords.length > 0 && (
+        {isLoadingRecords ? (
+             <div className="flex justify-center items-center h-40">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+        ) : serviceRecords && serviceRecords.length > 0 && (
             <Card>
                 <CardHeader>
                     <CardTitle className="font-headline">Saved Service Logs</CardTitle>
-                    {userRole === 'admin' && <CardDescription>Consolidated view of all branch service logs. Data entry is disabled.</CardDescription>}
+                    {profile?.role === 'admin' && <CardDescription>Consolidated view of all branch service logs. Data entry is disabled.</CardDescription>}
                 </CardHeader>
                 <CardContent>
                     <Table>
@@ -252,19 +304,19 @@ export default function ServicesPage() {
                                 <TableHead>Service Type</TableHead>
                                 <TableHead>Preacher</TableHead>
                                 <TableHead className="text-right">Total Attendance</TableHead>
-                                {userRole === 'branch' && <TableHead className='text-right'>Actions</TableHead>}
+                                {profile?.role === 'branch' && <TableHead className='text-right'>Actions</TableHead>}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {serviceRecords.map((record, index) => (
-                                <TableRow key={index} onDoubleClick={() => handleEdit(index)} className={userRole === 'branch' ? "cursor-pointer" : ""}>
-                                    <TableCell>{format(record.serviceDate, "PPP")}</TableCell>
+                            {serviceRecords.map((record) => (
+                                <TableRow key={record.id} onDoubleClick={() => handleEdit(record)} className={profile?.role === 'branch' ? "cursor-pointer" : ""}>
+                                    <TableCell>{format((record.serviceDate as Timestamp).toDate(), "PPP")}</TableCell>
                                     <TableCell className="capitalize">{record.serviceType.replace(/_/g, " ")}</TableCell>
                                     <TableCell className="font-medium">{record.preacher}</TableCell>
                                     <TableCell className="text-right">{record.attendance.total}</TableCell>
-                                    {userRole === 'branch' && (
+                                    {profile?.role === 'branch' && (
                                       <TableCell className="text-right">
-                                          <Button variant="ghost" size="icon" onClick={() => handleEdit(index)}>
+                                          <Button variant="ghost" size="icon" onClick={() => handleEdit(record)}>
                                               <Pencil className="h-4 w-4" />
                                           </Button>
                                       </TableCell>
@@ -279,5 +331,3 @@ export default function ServicesPage() {
     </div>
   );
 }
-
-    

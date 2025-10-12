@@ -5,8 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from "date-fns"
-import { Calendar as CalendarIcon, Pencil, X } from "lucide-react"
-
+import { Calendar as CalendarIcon, Pencil, X, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from '@/components/ui/button';
 import {
@@ -31,9 +30,12 @@ import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { useAppStore } from '@/hooks/use-store';
-import AccessDenied from '@/components/access-denied';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, addDoc, doc, updateDoc, Timestamp } from 'firebase/firestore';
+import { Expenditure } from '@/lib/types';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
+
 
 const FormSchema = z.object({
   expenditureType: z.enum(['equipment', 'light_bill', 'water_bill', 'decor', 'salaries', 'maintenance', 'miscellaneous', 'other']),
@@ -46,9 +48,8 @@ const FormSchema = z.object({
   remarks: z.string().optional(),
 });
 
-type ExpenditureRecord = z.infer<typeof FormSchema>;
 
-const defaultFormValues: Partial<ExpenditureRecord> = {
+const defaultFormValues: Partial<z.infer<typeof FormSchema>> = {
     amount: 0,
     description: '',
     receiptNumber: '',
@@ -59,9 +60,8 @@ const defaultFormValues: Partial<ExpenditureRecord> = {
 export default function ExpendituresPage() {
   const { toast } = useToast();
   const { profile } = useUser();
-  const userRole = profile?.role;
-  const { expenditureRecords, addExpenditureRecord, updateExpenditureRecord } = useAppStore();
-  const [editingRecordIndex, setEditingRecordIndex] = useState<number | null>(null);
+  const firestore = useFirestore();
+  const [editingRecord, setEditingRecord] = useState<Expenditure | null>(null);
   const [isApprovalDatePickerOpen, setApprovalDatePickerOpen] = useState(false);
   const [isPaymentDatePickerOpen, setPaymentDatePickerOpen] = useState(false);
 
@@ -70,35 +70,71 @@ export default function ExpendituresPage() {
     defaultValues: defaultFormValues,
   });
 
-  const isEditing = editingRecordIndex !== null;
+  const expenditureRecordsQuery = useMemoFirebase(() => {
+    if (!firestore || !profile?.branchId) return null;
+    return collection(firestore, 'branches', profile.branchId, 'expenditures');
+  }, [firestore, profile?.branchId]);
 
-  function handleEdit(index: number) {
-    if (userRole === 'admin') return;
-    const recordToEdit = expenditureRecords[index];
-    setEditingRecordIndex(index);
-    form.reset(recordToEdit);
+  const { data: expenditureRecords, isLoading: isLoadingRecords } = useCollection<Expenditure>(expenditureRecordsQuery);
+
+  const isEditing = editingRecord !== null;
+
+  function handleEdit(record: Expenditure) {
+    if (profile?.role === 'admin' || !record.id) return;
+    setEditingRecord(record);
+    form.reset({
+        ...record,
+        approvalDate: (record.approvalDate as Timestamp).toDate(),
+        paymentDate: (record.paymentDate as Timestamp).toDate(),
+    });
   }
 
   function handleCancelEdit() {
-    setEditingRecordIndex(null);
+    setEditingRecord(null);
     form.reset(defaultFormValues as any);
   }
 
   function onSubmit(data: z.infer<typeof FormSchema>) {
-    if (isEditing) {
-        updateExpenditureRecord(editingRecordIndex, data);
-        toast({
-            title: "Record Updated",
-            description: `Expenditure for ${data.description} has been updated.`
-        });
-        handleCancelEdit();
+    if (!firestore || !profile?.branchId) return;
+
+    const recordData = { ...data, branchId: profile.branchId };
+
+    if (isEditing && editingRecord?.id) {
+        const docRef = doc(firestore, 'branches', profile.branchId, 'expenditures', editingRecord.id);
+        updateDoc(docRef, recordData)
+            .then(() => {
+                toast({
+                    title: "Record Updated",
+                    description: `Expenditure for ${data.description} has been updated.`
+                });
+                handleCancelEdit();
+            })
+            .catch(serverError => {
+                const permissionError = new FirestorePermissionError({
+                    path: docRef.path,
+                    operation: 'update',
+                    requestResourceData: recordData,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            });
     } else {
-        addExpenditureRecord(data);
-        toast({
-          title: "Expenditure Recorded",
-          description: `Expenditure for ${data.description} has been successfully recorded.`,
-        });
-        form.reset(defaultFormValues as any);
+        const collectionRef = collection(firestore, 'branches', profile.branchId, 'expenditures');
+        addDoc(collectionRef, recordData)
+            .then(() => {
+                toast({
+                  title: "Expenditure Recorded",
+                  description: `Expenditure for ${data.description} has been successfully recorded.`,
+                });
+                form.reset(defaultFormValues as any);
+            })
+             .catch(serverError => {
+                 const permissionError = new FirestorePermissionError({
+                    path: collectionRef.path,
+                    operation: 'create',
+                    requestResourceData: recordData,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            });
     }
   }
 
@@ -106,7 +142,7 @@ export default function ExpendituresPage() {
     <div className="flex flex-col gap-8">
       <h1 className="text-3xl font-headline font-bold">Expenditure Tracking</h1>
       
-      {userRole === 'branch' ? (
+      {profile?.role === 'branch' ? (
         <Card className="flex-1">
           <CardHeader>
               <CardTitle className="font-headline">{isEditing ? 'Edit Expenditure Record' : 'Log New Expenditure'}</CardTitle>
@@ -174,7 +210,7 @@ export default function ExpendituresPage() {
                                       fromYear={new Date().getFullYear() - 10}
                                       toYear={new Date().getFullYear()}
                                       selected={field.value}
-                                      onSelect={(date) => { field.onChange(date); setApprovalDatePickerOpen(false); }}
+                                      onSelect={(date) => { field.onChange(date!); setApprovalDatePickerOpen(false); }}
                                       disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
                                       initialFocus
                                   />
@@ -209,7 +245,7 @@ export default function ExpendituresPage() {
                                       fromYear={new Date().getFullYear() - 10}
                                       toYear={new Date().getFullYear()}
                                       selected={field.value}
-                                      onSelect={(date) => { field.onChange(date); setPaymentDatePickerOpen(false); }}
+                                      onSelect={(date) => { field.onChange(date!); setPaymentDatePickerOpen(false); }}
                                       disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
                                       initialFocus
                                   />
@@ -245,11 +281,15 @@ export default function ExpendituresPage() {
       ) : null}
 
         
-        {expenditureRecords.length > 0 && (
+        {isLoadingRecords ? (
+             <div className="flex justify-center items-center h-40">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+        ) : expenditureRecords && expenditureRecords.length > 0 && (
             <Card>
                 <CardHeader>
                     <CardTitle className="font-headline">Saved Expenditure Records</CardTitle>
-                    {userRole === 'admin' && <CardDescription>Consolidated view of all branch expenditures. Data entry is disabled.</CardDescription>}
+                    {profile?.role === 'admin' && <CardDescription>Consolidated view of all branch expenditures. Data entry is disabled.</CardDescription>}
                 </CardHeader>
                 <CardContent>
                     <Table>
@@ -259,19 +299,19 @@ export default function ExpendituresPage() {
                                 <TableHead>Description</TableHead>
                                 <TableHead>Type</TableHead>
                                 <TableHead className="text-right">Amount</TableHead>
-                                {userRole === 'branch' && <TableHead className='text-right'>Actions</TableHead>}
+                                {profile?.role === 'branch' && <TableHead className='text-right'>Actions</TableHead>}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {expenditureRecords.map((record, index) => (
-                                <TableRow key={index} onDoubleClick={() => handleEdit(index)} className={userRole === 'branch' ? "cursor-pointer" : ""}>
-                                    <TableCell>{format(record.paymentDate, "PPP")}</TableCell>
+                            {expenditureRecords.map((record) => (
+                                <TableRow key={record.id} onDoubleClick={() => handleEdit(record)} className={profile?.role === 'branch' ? "cursor-pointer" : ""}>
+                                    <TableCell>{format((record.paymentDate as Timestamp).toDate(), "PPP")}</TableCell>
                                     <TableCell className="font-medium">{record.description}</TableCell>
                                     <TableCell className="capitalize">{record.expenditureType.replace(/_/g, " ")}</TableCell>
                                     <TableCell className="text-right">GH₵{record.amount.toFixed(2)}</TableCell>
-                                    {userRole === 'branch' && (
+                                    {profile?.role === 'branch' && (
                                       <TableCell className="text-right">
-                                          <Button variant="ghost" size="icon" onClick={() => handleEdit(index)}>
+                                          <Button variant="ghost" size="icon" onClick={() => handleEdit(record)}>
                                               <Pencil className="h-4 w-4" />
                                           </Button>
                                       </TableCell>
@@ -286,5 +326,3 @@ export default function ExpendituresPage() {
     </div>
   );
 }
-
-    

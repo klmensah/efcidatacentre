@@ -5,8 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from "date-fns"
-import { Calendar as CalendarIcon, UserCheck, Pencil, X } from "lucide-react"
-
+import { Calendar as CalendarIcon, UserCheck, Pencil, X, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from '@/components/ui/button';
 import {
@@ -29,11 +28,13 @@ import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
-import { tithersData, type Tither } from '@/lib/mock-data';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { useAppStore } from '@/hooks/use-store';
-import AccessDenied from '@/components/access-denied';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, addDoc, doc, updateDoc, Timestamp, query, where, getDocs } from 'firebase/firestore';
+import { Tither, IncomeRecord } from '@/lib/types';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
+
 
 const FormSchema = z.object({
   serviceDate: z.date({ required_error: "A service date is required." }),
@@ -50,9 +51,8 @@ const FormSchema = z.object({
   paymentReference: z.string().optional(),
 });
 
-type IncomeRecord = z.infer<typeof FormSchema>;
 
-const defaultFormValues = {
+const defaultFormValues: Partial<z.infer<typeof FormSchema>> = {
     paymentReference: "",
     firstOffering: 0,
     secondOffering: 0,
@@ -66,11 +66,10 @@ const defaultFormValues = {
 export default function IncomePage() {
   const { toast } = useToast();
   const { profile } = useUser();
-  const userRole = profile?.role;
-  const { incomeRecords, addIncomeRecord, updateIncomeRecord } = useAppStore();
+  const firestore = useFirestore();
   const [loadedTithers, setLoadedTithers] = useState<Tither[]>([]);
   const [showTithers, setShowTithers] = useState(false);
-  const [editingRecordIndex, setEditingRecordIndex] = useState<number | null>(null);
+  const [editingRecord, setEditingRecord] = useState<IncomeRecord | null>(null);
   const [isServiceDatePickerOpen, setServiceDatePickerOpen] = useState(false);
   const [isDepositDatePickerOpen, setDepositDatePickerOpen] = useState(false);
 
@@ -79,11 +78,18 @@ export default function IncomePage() {
     defaultValues: defaultFormValues,
   });
 
-  const serviceDate = form.watch("serviceDate");
-  const isEditing = editingRecordIndex !== null;
+  const incomeRecordsQuery = useMemoFirebase(() => {
+    if (!firestore || !profile?.branchId) return null;
+    return collection(firestore, 'branches', profile.branchId, 'income');
+  }, [firestore, profile?.branchId]);
 
-  function handleLoadTithers() {
-    if (!serviceDate) {
+  const { data: incomeRecords, isLoading: isLoadingRecords } = useCollection<IncomeRecord>(incomeRecordsQuery);
+
+  const serviceDate = form.watch("serviceDate");
+  const isEditing = editingRecord !== null;
+
+  async function handleLoadTithers() {
+    if (!serviceDate || !firestore || !profile?.branchId) {
       toast({
         variant: "destructive",
         title: "Select Service Date",
@@ -92,65 +98,107 @@ export default function IncomePage() {
       return;
     }
 
-    const serviceDateString = format(serviceDate, "yyyy-MM-dd");
-    const filteredTithers = tithersData.filter(t => t.date === serviceDateString);
+    const tithersQuery = query(
+        collection(firestore, 'branches', profile.branchId, 'tithers'),
+        where('date', '==', Timestamp.fromDate(serviceDate))
+    );
     
-    if (filteredTithers.length === 0) {
+    try {
+        const querySnapshot = await getDocs(tithersQuery);
+        const filteredTithers = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Tither));
+
+        if (filteredTithers.length === 0) {
+            toast({
+                title: "No Tithers Found",
+                description: `No tithers found for ${format(serviceDate, "PPP")}.`,
+            });
+            setLoadedTithers([]);
+            setShowTithers(false);
+            form.setValue('tithes', 0);
+            return;
+        }
+
+        const totalTithes = filteredTithers.reduce((sum, tither) => sum + tither.amount, 0);
+        
+        form.setValue('tithes', totalTithes, { shouldValidate: true });
+        setLoadedTithers(filteredTithers);
+        setShowTithers(true);
+
         toast({
-            title: "No Tithers Found",
-            description: `No tithers found for ${format(serviceDate, "PPP")}.`,
+        title: "Tithers Loaded",
+        description: `Total tithes of GH₵${totalTithes.toFixed(2)} loaded for ${format(serviceDate, "PPP")}.`,
         });
-        setLoadedTithers([]);
-        setShowTithers(false);
-        form.setValue('tithes', 0);
-        return;
+    } catch(e) {
+        const permissionError = new FirestorePermissionError({
+            path: `branches/${profile.branchId}/tithers`,
+            operation: 'list',
+        });
+        errorEmitter.emit('permission-error', permissionError);
     }
-
-    const totalTithes = filteredTithers.reduce((sum, tither) => sum + tither.amount, 0);
-    
-    form.setValue('tithes', totalTithes, { shouldValidate: true });
-    setLoadedTithers(filteredTithers);
-    setShowTithers(true);
-
-    toast({
-      title: "Tithers Loaded",
-      description: `Total tithes of GH₵${totalTithes.toFixed(2)} loaded for ${format(serviceDate, "PPP")}.`,
-    });
   }
 
-  function handleEdit(index: number) {
-    if (userRole === 'admin') return;
-    const recordToEdit = incomeRecords[index];
-    setEditingRecordIndex(index);
-    form.reset(recordToEdit);
+  function handleEdit(record: IncomeRecord) {
+    if (profile?.role === 'admin' || !record.id) return;
+    setEditingRecord(record);
+    form.reset({
+        ...record,
+        serviceDate: (record.serviceDate as Timestamp).toDate(),
+        depositDate: (record.depositDate as Timestamp).toDate(),
+    });
     setShowTithers(false);
     setLoadedTithers([]);
   }
 
   function handleCancelEdit() {
-    setEditingRecordIndex(null);
+    setEditingRecord(null);
     form.reset(defaultFormValues as any);
     setShowTithers(false);
     setLoadedTithers([]);
   }
 
   function onSubmit(data: z.infer<typeof FormSchema>) {
-    if (isEditing) {
-        updateIncomeRecord(editingRecordIndex, data);
-        toast({
-            title: "Record Updated",
-            description: `Income for ${format(data.serviceDate, "PPP")} has been updated.`
-        });
-        handleCancelEdit();
+    if (!firestore || !profile?.branchId) return;
+    
+    const recordData = { ...data, branchId: profile.branchId };
+
+    if (isEditing && editingRecord?.id) {
+        const docRef = doc(firestore, 'branches', profile.branchId, 'income', editingRecord.id);
+        updateDoc(docRef, recordData)
+            .then(() => {
+                toast({
+                    title: "Record Updated",
+                    description: `Income for ${format(data.serviceDate, "PPP")} has been updated.`
+                });
+                handleCancelEdit();
+            })
+            .catch(serverError => {
+                const permissionError = new FirestorePermissionError({
+                    path: docRef.path,
+                    operation: 'update',
+                    requestResourceData: recordData,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            });
     } else {
-        addIncomeRecord(data);
-        toast({
-          title: "Income Recorded",
-          description: `Income for ${format(data.serviceDate, "PPP")} has been successfully recorded.`,
-        });
-        form.reset(defaultFormValues as any);
-        setShowTithers(false);
-        setLoadedTithers([]);
+        const collectionRef = collection(firestore, 'branches', profile.branchId, 'income');
+        addDoc(collectionRef, recordData)
+            .then(() => {
+                toast({
+                  title: "Income Recorded",
+                  description: `Income for ${format(data.serviceDate, "PPP")} has been successfully recorded.`,
+                });
+                form.reset(defaultFormValues as any);
+                setShowTithers(false);
+                setLoadedTithers([]);
+            })
+            .catch(serverError => {
+                 const permissionError = new FirestorePermissionError({
+                    path: collectionRef.path,
+                    operation: 'create',
+                    requestResourceData: recordData,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            });
     }
   }
   
@@ -162,7 +210,7 @@ export default function IncomePage() {
     <div className="flex flex-col gap-8">
       <h1 className="text-3xl font-headline font-bold">Income Tracking</h1>
       
-      {userRole === 'branch' ? (
+      {profile?.role === 'branch' ? (
         <Card className="flex-1">
           <CardHeader>
               <CardTitle className="font-headline">{isEditing ? 'Edit Income Record' : 'Log New Income'}</CardTitle>
@@ -211,7 +259,7 @@ export default function IncomePage() {
                                                   toYear={new Date().getFullYear()}
                                                   selected={field.value}
                                                   onSelect={(date) => {
-                                                      field.onChange(date)
+                                                      field.onChange(date!)
                                                       setServiceDatePickerOpen(false)
                                                   }}
                                                   disabled={(date) =>
@@ -320,7 +368,7 @@ export default function IncomePage() {
                                                   toYear={new Date().getFullYear()}
                                                   selected={field.value}
                                                   onSelect={(date) => {
-                                                      field.onChange(date)
+                                                      field.onChange(date!)
                                                       setDepositDatePickerOpen(false)
                                                   }}
                                                   disabled={(date) =>
@@ -410,11 +458,15 @@ export default function IncomePage() {
         </Card>
       ) : null}
         
-        {incomeRecords.length > 0 && (
+        {isLoadingRecords ? (
+             <div className="flex justify-center items-center h-40">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+        ) : incomeRecords && incomeRecords.length > 0 && (
             <Card>
                 <CardHeader>
                     <CardTitle className="font-headline">Saved Income Records</CardTitle>
-                    {userRole === 'admin' && <CardDescription>Consolidated view of all branch income records. Data entry is disabled.</CardDescription>}
+                    {profile?.role === 'admin' && <CardDescription>Consolidated view of all branch income records. Data entry is disabled.</CardDescription>}
                 </CardHeader>
                 <CardContent>
                     <Table>
@@ -424,19 +476,19 @@ export default function IncomePage() {
                                 <TableHead>Service Type</TableHead>
                                 <TableHead className="text-right">Total Income</TableHead>
                                 <TableHead>Payment Method</TableHead>
-                                {userRole === 'branch' && <TableHead className='text-right'>Actions</TableHead>}
+                                {profile?.role === 'branch' && <TableHead className='text-right'>Actions</TableHead>}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {incomeRecords.map((record, index) => (
-                                <TableRow key={index} onDoubleClick={() => handleEdit(index)} className={userRole === 'branch' ? "cursor-pointer" : ""}>
-                                    <TableCell>{format(record.serviceDate, "PPP")}</TableCell>
+                            {incomeRecords.map((record) => (
+                                <TableRow key={record.id} onDoubleClick={() => handleEdit(record)} className={profile?.role === 'branch' ? "cursor-pointer" : ""}>
+                                    <TableCell>{format((record.serviceDate as Timestamp).toDate(), "PPP")}</TableCell>
                                     <TableCell className="capitalize">{record.serviceType.replace(/_/g, " ")}</TableCell>
                                     <TableCell className="text-right">GH₵{totalIncomeForRecord(record).toFixed(2)}</TableCell>
                                     <TableCell className="capitalize">{record.paymentMethod.replace(/_/g, " ")}</TableCell>
-                                    {userRole === 'branch' && (
+                                    {profile?.role === 'branch' && (
                                       <TableCell className="text-right">
-                                          <Button variant="ghost" size="icon" onClick={() => handleEdit(index)}>
+                                          <Button variant="ghost" size="icon" onClick={() => handleEdit(record)}>
                                               <Pencil className="h-4 w-4" />
                                           </Button>
                                       </TableCell>
@@ -451,5 +503,3 @@ export default function IncomePage() {
     </div>
   );
 }
-
-    

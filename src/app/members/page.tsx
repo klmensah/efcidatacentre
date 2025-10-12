@@ -5,8 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from 'date-fns';
-import { Calendar as CalendarIcon, UserPlus, Pencil, X, Eye, Search } from 'lucide-react';
-
+import { Calendar as CalendarIcon, UserPlus, Pencil, X, Eye, Search, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,10 +22,11 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, addDoc, doc, updateDoc, Timestamp } from 'firebase/firestore';
 import { Member } from '@/lib/types';
-import { useAppStore } from '@/hooks/use-store';
-import AccessDenied from '@/components/access-denied';
-import { useUser } from '@/firebase';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 
 const FormSchema = z.object({
@@ -59,9 +59,8 @@ const defaultFormValues: Partial<MemberFormValues> = {
 export default function MembersPage() {
   const { toast } = useToast();
   const { profile } = useUser();
-  const userRole = profile?.role;
-  const { members, addMember, updateMember } = useAppStore();
-  const [editingMemberIndex, setEditingMemberIndex] = useState<number | null>(null);
+  const firestore = useFirestore();
+  const [editingRecord, setEditingRecord] = useState<Member | null>(null);
   const [isDatePickerOpen, setDatePickerOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -70,9 +69,17 @@ export default function MembersPage() {
     defaultValues: defaultFormValues,
   });
 
-  const isEditing = editingMemberIndex !== null;
+  const membersQuery = useMemoFirebase(() => {
+    if (!firestore || !profile?.branchId) return null;
+    return collection(firestore, 'branches', profile.branchId, 'members');
+  }, [firestore, profile?.branchId]);
+
+  const { data: members, isLoading: isLoadingRecords } = useCollection<Member>(membersQuery);
+
+  const isEditing = editingRecord !== null;
 
   const filteredMembers = useMemo(() => {
+    if (!members) return [];
     if (!searchTerm) return members;
     return members.filter(member => 
       member.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -80,22 +87,21 @@ export default function MembersPage() {
     );
   }, [members, searchTerm]);
 
-  function handleEdit(index: number) {
-    if (userRole === 'admin') return;
-    const memberToEdit = members[index];
-    setEditingMemberIndex(index);
+  function handleEdit(record: Member) {
+    if (profile?.role === 'admin' || !record.id) return;
+    setEditingRecord(record);
     form.reset({
-        ...memberToEdit,
-        contactPhone: memberToEdit.contact.phone,
-        contactEmail: memberToEdit.contact.email,
-        nextOfKinName: memberToEdit.nextOfKin.name,
-        nextOfKinPhone: memberToEdit.nextOfKin.phone,
-        dateOfBirth: new Date(memberToEdit.dateOfBirth)
+        ...record,
+        contactPhone: record.contact.phone,
+        contactEmail: record.contact.email,
+        nextOfKinName: record.nextOfKin.name,
+        nextOfKinPhone: record.nextOfKin.phone,
+        dateOfBirth: (record.dateOfBirth as Timestamp).toDate()
     });
   }
 
   function handleCancelEdit() {
-    setEditingMemberIndex(null);
+    setEditingRecord(null);
     form.reset(defaultFormValues);
   }
 
@@ -112,10 +118,11 @@ export default function MembersPage() {
   }
 
   function onSubmit(data: MemberFormValues) {
-    const newMemberRecord: Member = {
-      id: isEditing ? members[editingMemberIndex!].id : new Date().toISOString(),
+    if (!firestore || !profile?.branchId) return;
+
+    const newMemberRecord: Omit<Member, 'id'> = {
+      branchId: profile.branchId,
       ...data,
-      dateOfBirth: data.dateOfBirth.toISOString(),
       contact: {
         phone: data.contactPhone,
         email: data.contactEmail,
@@ -126,20 +133,42 @@ export default function MembersPage() {
       }
     };
 
-    if (isEditing) {
-      updateMember(editingMemberIndex!, newMemberRecord);
-      toast({
-        title: 'Member Updated',
-        description: `Record for ${data.fullName} has been updated.`,
-      });
-      handleCancelEdit();
+    if (isEditing && editingRecord?.id) {
+        const docRef = doc(firestore, 'branches', profile.branchId, 'members', editingRecord.id);
+        updateDoc(docRef, newMemberRecord)
+            .then(() => {
+                toast({
+                    title: 'Member Updated',
+                    description: `Record for ${data.fullName} has been updated.`,
+                });
+                handleCancelEdit();
+            })
+            .catch(serverError => {
+                const permissionError = new FirestorePermissionError({
+                    path: docRef.path,
+                    operation: 'update',
+                    requestResourceData: newMemberRecord,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            });
     } else {
-      addMember(newMemberRecord);
-      toast({
-        title: 'Member Added',
-        description: `${data.fullName} has been added to the directory.`,
-      });
-      form.reset(defaultFormValues);
+        const collectionRef = collection(firestore, 'branches', profile.branchId, 'members');
+        addDoc(collectionRef, newMemberRecord)
+            .then(() => {
+                toast({
+                    title: 'Member Added',
+                    description: `${data.fullName} has been added to the directory.`,
+                });
+                form.reset(defaultFormValues);
+            })
+            .catch(serverError => {
+                 const permissionError = new FirestorePermissionError({
+                    path: collectionRef.path,
+                    operation: 'create',
+                    requestResourceData: newMemberRecord,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            });
     }
   }
 
@@ -147,7 +176,7 @@ export default function MembersPage() {
     <div className="flex flex-col gap-8">
       <h1 className="text-3xl font-headline font-bold">Member Directory</h1>
       
-      {userRole === 'branch' ? (
+      {profile?.role === 'branch' ? (
         <Card>
           <CardHeader>
             <CardTitle className="font-headline">{isEditing ? 'Edit Member' : 'Add New Member'}</CardTitle>
@@ -171,7 +200,7 @@ export default function MembersPage() {
                         <FormItem className="flex flex-col"><FormLabel>Date of Birth</FormLabel><Popover open={isDatePickerOpen} onOpenChange={setDatePickerOpen}><PopoverTrigger asChild><FormControl><Button variant={'outline'} className={cn('pl-3 text-left font-normal',!field.value && 'text-muted-foreground')}>
                           {field.value ? (format(field.value, 'PPP')) : (<span>Pick a date</span>)}
                           <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                          </Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={(date) => {field.onChange(date); setDatePickerOpen(false);}} disabled={(date) => date > new Date() || date < new Date('1900-01-01')} captionLayout="dropdown-buttons" fromYear={new Date().getFullYear() - 80} toYear={new Date().getFullYear()} initialFocus /></PopoverContent></Popover><FormMessage /></FormItem>
+                          </Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={(date) => {field.onChange(date!); setDatePickerOpen(false);}} disabled={(date) => date > new Date() || date < new Date('1900-01-01')} captionLayout="dropdown-buttons" fromYear={new Date().getFullYear() - 80} toYear={new Date().getFullYear()} initialFocus /></PopoverContent></Popover><FormMessage /></FormItem>
                       )} />
                   </div>
                   {/* Contact Information */}
@@ -220,13 +249,17 @@ export default function MembersPage() {
         </Card>
       ) : null}
 
-      {members.length > 0 && (
+      {isLoadingRecords ? (
+             <div className="flex justify-center items-center h-40">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+      ) : members && members.length > 0 && (
         <Card>
           <CardHeader>
             <div className="flex justify-between items-center">
               <div>
                 <CardTitle className="font-headline">Members List</CardTitle>
-                {userRole === 'admin' && <CardDescription>Consolidated view of all branch members. Data entry is disabled.</CardDescription>}
+                {profile?.role === 'admin' && <CardDescription>Consolidated view of all branch members. Data entry is disabled.</CardDescription>}
               </div>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -252,7 +285,7 @@ export default function MembersPage() {
               </TableHeader>
               <TableBody>
                 {filteredMembers.map((member) => (
-                  <TableRow key={member.id} onDoubleClick={() => handleEdit(members.findIndex(m => m.id === member.id))} className={userRole === 'branch' ? "cursor-pointer" : ""}>
+                  <TableRow key={member.id} onDoubleClick={() => handleEdit(member)} className={profile?.role === 'branch' ? "cursor-pointer" : ""}>
                     <TableCell className="font-medium">{member.membershipNumber}</TableCell>
                     <TableCell>{member.fullName}</TableCell>
                     <TableCell>{member.contact.phone}</TableCell>
@@ -261,8 +294,8 @@ export default function MembersPage() {
                        <Button variant="ghost" size="icon" onClick={() => handleViewPhoto(member.passportPhotoUrl)} disabled={!member.passportPhotoUrl}>
                         <Eye className="h-4 w-4" />
                       </Button>
-                      {userRole === 'branch' && 
-                        <Button variant="ghost" size="icon" onClick={() => handleEdit(members.findIndex(m => m.id === member.id))}>
+                      {profile?.role === 'branch' && 
+                        <Button variant="ghost" size="icon" onClick={() => handleEdit(member)}>
                           <Pencil className="h-4 w-4" />
                         </Button>
                       }
@@ -277,5 +310,3 @@ export default function MembersPage() {
     </div>
   );
 }
-
-    

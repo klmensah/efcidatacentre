@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from "date-fns"
-import { Calendar as CalendarIcon, Calculator, Pencil, X } from "lucide-react"
+import { Calendar as CalendarIcon, Calculator, Pencil, X, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from '@/components/ui/button';
 import {
@@ -22,9 +22,12 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { useAppStore } from '@/hooks/use-store';
-import AccessDenied from '@/components/access-denied';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, addDoc, doc, updateDoc, Timestamp, query, where, getDocs } from 'firebase/firestore';
+import { MonthlyContribution, IncomeRecord } from '@/lib/types';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
+
 
 const FormSchema = z.object({
   monthYear: z.date({ required_error: "A month/year is required." }),
@@ -35,9 +38,8 @@ const FormSchema = z.object({
   depositedBy: z.string().min(2, "Deposited by name is required."),
 });
 
-type ContributionRecord = z.infer<typeof FormSchema>;
 
-const defaultFormValues: Partial<ContributionRecord> = {
+const defaultFormValues: Partial<z.infer<typeof FormSchema>> = {
     totalIncome: 0,
     contributionAmount: 0,
     receiptNumber: '',
@@ -47,9 +49,8 @@ const defaultFormValues: Partial<ContributionRecord> = {
 export default function ContributionsPage() {
   const { toast } = useToast();
   const { profile } = useUser();
-  const userRole = profile?.role;
-  const { incomeRecords, contributionRecords, addContributionRecord, updateContributionRecord } = useAppStore();
-  const [editingRecordIndex, setEditingRecordIndex] = useState<number | null>(null);
+  const firestore = useFirestore();
+  const [editingRecord, setEditingRecord] = useState<MonthlyContribution | null>(null);
   const [isMonthPickerOpen, setMonthPickerOpen] = useState(false);
   const [isDepositDatePickerOpen, setDepositDatePickerOpen] = useState(false);
 
@@ -58,11 +59,18 @@ export default function ContributionsPage() {
     defaultValues: defaultFormValues,
   });
 
-  const isEditing = editingRecordIndex !== null;
+  const contributionRecordsQuery = useMemoFirebase(() => {
+    if (!firestore || !profile?.branchId) return null;
+    return collection(firestore, 'branches', profile.branchId, 'monthly_contributions');
+  }, [firestore, profile?.branchId]);
 
-  function handleCalculate() {
+  const { data: contributionRecords, isLoading: isLoadingRecords } = useCollection<MonthlyContribution>(contributionRecordsQuery);
+
+  const isEditing = editingRecord !== null;
+
+  async function handleCalculate() {
     const selectedMonthYear = form.getValues("monthYear");
-    if (!selectedMonthYear) {
+    if (!selectedMonthYear || !firestore || !profile?.branchId) {
       toast({
         variant: "destructive",
         title: "Select Month/Year",
@@ -73,53 +81,96 @@ export default function ContributionsPage() {
 
     const targetMonth = selectedMonthYear.getMonth();
     const targetYear = selectedMonthYear.getFullYear();
+    const startDate = new Date(targetYear, targetMonth, 1);
+    const endDate = new Date(targetYear, targetMonth + 1, 0);
 
-    const monthlyIncome = incomeRecords.filter(record => {
-      const recordDate = new Date(record.serviceDate);
-      return recordDate.getMonth() === targetMonth && recordDate.getFullYear() === targetYear;
-    });
+    const incomeQuery = query(
+        collection(firestore, 'branches', profile.branchId, 'income'),
+        where('serviceDate', '>=', Timestamp.fromDate(startDate)),
+        where('serviceDate', '<=', Timestamp.fromDate(endDate))
+    );
 
-    const totalIncome = monthlyIncome.reduce((sum, record) => 
-        sum + record.firstOffering + record.secondOffering + record.childrenOffering + record.tithes + record.covenantOffering + record.thanksgivingOffering + record.specialDonations, 0);
+    try {
+        const querySnapshot = await getDocs(incomeQuery);
+        const monthlyIncomeRecords = querySnapshot.docs.map(doc => doc.data() as IncomeRecord);
+        
+        const totalIncome = monthlyIncomeRecords.reduce((sum, record) => 
+            sum + record.firstOffering + record.secondOffering + record.childrenOffering + record.tithes + record.covenantOffering + record.thanksgivingOffering + record.specialDonations, 0);
 
-    const contributionAmount = totalIncome * 0.20;
+        const contributionAmount = totalIncome * 0.20;
 
-    form.setValue('totalIncome', totalIncome, { shouldValidate: true });
-    form.setValue('contributionAmount', contributionAmount, { shouldValidate: true });
+        form.setValue('totalIncome', totalIncome, { shouldValidate: true });
+        form.setValue('contributionAmount', contributionAmount, { shouldValidate: true });
 
-    toast({
-        title: "Calculation Complete",
-        description: `Total income for ${format(selectedMonthYear, 'MMMM yyyy')} is GH₵${totalIncome.toFixed(2)}. Contribution is GH₵${contributionAmount.toFixed(2)}.`,
-    })
+        toast({
+            title: "Calculation Complete",
+            description: `Total income for ${format(selectedMonthYear, 'MMMM yyyy')} is GH₵${totalIncome.toFixed(2)}. Contribution is GH₵${contributionAmount.toFixed(2)}.`,
+        });
+    } catch(e) {
+        const permissionError = new FirestorePermissionError({
+            path: `branches/${profile.branchId}/income`,
+            operation: 'list',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+    }
   }
 
-  function handleEdit(index: number) {
-    if (userRole === 'admin') return;
-    const recordToEdit = contributionRecords[index];
-    setEditingRecordIndex(index);
-    form.reset(recordToEdit);
+  function handleEdit(record: MonthlyContribution) {
+    if (profile?.role === 'admin' || !record.id) return;
+    setEditingRecord(record);
+    form.reset({
+        ...record,
+        monthYear: (record.monthYear as Timestamp).toDate(),
+        depositDate: (record.depositDate as Timestamp).toDate(),
+    });
   }
 
   function handleCancelEdit() {
-    setEditingRecordIndex(null);
+    setEditingRecord(null);
     form.reset(defaultFormValues as any);
   }
 
   function onSubmit(data: z.infer<typeof FormSchema>) {
-    if (isEditing) {
-        updateContributionRecord(editingRecordIndex, data);
-        toast({
-            title: "Record Updated",
-            description: `Contribution for ${format(data.monthYear, "MMMM yyyy")} has been updated.`
-        });
-        handleCancelEdit();
+    if (!firestore || !profile?.branchId) return;
+
+    const recordData = { ...data, branchId: profile.branchId };
+    
+    if (isEditing && editingRecord?.id) {
+        const docRef = doc(firestore, 'branches', profile.branchId, 'monthly_contributions', editingRecord.id);
+        updateDoc(docRef, recordData)
+            .then(() => {
+                toast({
+                    title: "Record Updated",
+                    description: `Contribution for ${format(data.monthYear, "MMMM yyyy")} has been updated.`
+                });
+                handleCancelEdit();
+            })
+             .catch(serverError => {
+                const permissionError = new FirestorePermissionError({
+                    path: docRef.path,
+                    operation: 'update',
+                    requestResourceData: recordData,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            });
     } else {
-        addContributionRecord(data);
-        toast({
-          title: "Contribution Recorded",
-          description: `Contribution for ${format(data.monthYear, "MMMM yyyy")} has been successfully recorded.`,
-        });
-        form.reset(defaultFormValues as any);
+        const collectionRef = collection(firestore, 'branches', profile.branchId, 'monthly_contributions');
+        addDoc(collectionRef, recordData)
+            .then(() => {
+                toast({
+                  title: "Contribution Recorded",
+                  description: `Contribution for ${format(data.monthYear, "MMMM yyyy")} has been successfully recorded.`,
+                });
+                form.reset(defaultFormValues as any);
+            })
+            .catch(serverError => {
+                 const permissionError = new FirestorePermissionError({
+                    path: collectionRef.path,
+                    operation: 'create',
+                    requestResourceData: recordData,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            });
     }
   }
 
@@ -127,7 +178,7 @@ export default function ContributionsPage() {
     <div className="flex flex-col gap-8">
       <h1 className="text-3xl font-headline font-bold">Monthly Contribution Summary</h1>
       
-      {userRole === 'branch' ? (
+      {profile?.role === 'branch' ? (
         <Card className="flex-1">
           <CardHeader>
               <CardTitle className="font-headline">{isEditing ? 'Edit Contribution Record' : 'Log New Contribution'}</CardTitle>
@@ -156,7 +207,7 @@ export default function ContributionsPage() {
                                           <Calendar
                                               mode="single"
                                               selected={field.value}
-                                              onSelect={(date) => { field.onChange(date); setMonthPickerOpen(false); }}
+                                              onSelect={(date) => { field.onChange(date!); setMonthPickerOpen(false); }}
                                               captionLayout="dropdown-buttons"
                                               fromYear={2020}
                                               toYear={new Date().getFullYear()}
@@ -205,7 +256,7 @@ export default function ContributionsPage() {
                                   <Calendar
                                       mode="single"
                                       selected={field.value}
-                                      onSelect={(date) => { field.onChange(date); setDepositDatePickerOpen(false); }}
+                                      onSelect={(date) => { field.onChange(date!); setDepositDatePickerOpen(false); }}
                                       disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
                                       captionLayout="dropdown-buttons" fromYear={new Date().getFullYear() - 10} toYear={new Date().getFullYear()}
                                       initialFocus
@@ -235,11 +286,15 @@ export default function ContributionsPage() {
         </Card>
       ) : null}
       
-      {contributionRecords.length > 0 && (
+      {isLoadingRecords ? (
+          <div className="flex justify-center items-center h-40">
+            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          </div>
+      ) : contributionRecords && contributionRecords.length > 0 && (
             <Card>
                 <CardHeader>
                     <CardTitle className="font-headline">Saved Contribution Records</CardTitle>
-                    {userRole === 'admin' && <CardDescription>Consolidated view of all branch contributions. Data entry is disabled.</CardDescription>}
+                    {profile?.role === 'admin' && <CardDescription>Consolidated view of all branch contributions. Data entry is disabled.</CardDescription>}
                 </CardHeader>
                 <CardContent>
                     <Table>
@@ -249,19 +304,19 @@ export default function ContributionsPage() {
                                 <TableHead>Deposited By</TableHead>
                                 <TableHead className="text-right">Amount</TableHead>
                                 <TableHead>Deposit Date</TableHead>
-                                {userRole === 'branch' && <TableHead className='text-right'>Actions</TableHead>}
+                                {profile?.role === 'branch' && <TableHead className='text-right'>Actions</TableHead>}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {contributionRecords.map((record, index) => (
-                                <TableRow key={index} onDoubleClick={() => handleEdit(index)} className={userRole === 'branch' ? "cursor-pointer" : ""}>
-                                    <TableCell>{format(record.monthYear, "MMMM yyyy")}</TableCell>
+                            {contributionRecords.map((record) => (
+                                <TableRow key={record.id} onDoubleClick={() => handleEdit(record)} className={profile?.role === 'branch' ? "cursor-pointer" : ""}>
+                                    <TableCell>{format((record.monthYear as Timestamp).toDate(), "MMMM yyyy")}</TableCell>
                                     <TableCell className="font-medium">{record.depositedBy}</TableCell>
                                     <TableCell className="text-right">GH₵{record.contributionAmount.toFixed(2)}</TableCell>
-                                    <TableCell>{format(record.depositDate, "PPP")}</TableCell>
-                                    {userRole === 'branch' && (
+                                    <TableCell>{format((record.depositDate as Timestamp).toDate(), "PPP")}</TableCell>
+                                    {profile?.role === 'branch' && (
                                       <TableCell className="text-right">
-                                          <Button variant="ghost" size="icon" onClick={() => handleEdit(index)}>
+                                          <Button variant="ghost" size="icon" onClick={() => handleEdit(record)}>
                                               <Pencil className="h-4 w-4" />
                                           </Button>
                                       </TableCell>
@@ -277,5 +332,3 @@ export default function ContributionsPage() {
     </div>
   );
 }
-
-    

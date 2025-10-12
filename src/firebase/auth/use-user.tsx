@@ -3,7 +3,7 @@
 
 import { useFirebase } from '@/firebase';
 import { useDoc } from '@/firebase/firestore/use-doc';
-import { doc, setDoc, getDoc, serverTimestamp, DocumentReference } from 'firebase/firestore';
+import { doc, setDoc, getDoc, serverTimestamp, DocumentReference, updateDoc } from 'firebase/firestore';
 import { useEffect, useMemo } from 'react';
 import { User as FirebaseUser, getIdToken } from 'firebase/auth';
 import { errorEmitter } from '../error-emitter';
@@ -15,6 +15,7 @@ export type UserProfile = {
   displayName: string | null;
   photoURL: string | null;
   branchName?: string;
+  branchId?: string;
   role: 'admin' | 'branch';
   status: 'pending' | 'approved' | 'rejected';
   createdAt: any;
@@ -47,13 +48,15 @@ export const useUser = () => {
             // These values are temporarily stored during the signup process
             const branchName = localStorage.getItem('branchName') || 'Default Branch';
             const displayName = localStorage.getItem('displayName') || firebaseUser.displayName;
+            const branchId = branchName.toLowerCase().replace(/\s+/g, '-');
 
-            const newUserProfile: UserProfile = {
-                uid: firebaseUser.uid,
+
+            const newUserProfile: Omit<UserProfile, 'uid'> = {
                 email: firebaseUser.email,
                 displayName: displayName,
                 photoURL: firebaseUser.photoURL,
                 branchName: isAdminByEmail ? 'Admin' : branchName,
+                branchId: isAdminByEmail ? 'admin' : branchId,
                 role: isAdminByEmail ? 'admin' : 'branch',
                 status: isAdminByEmail ? 'approved' : 'pending',
                 createdAt: serverTimestamp(),
@@ -76,7 +79,7 @@ export const useUser = () => {
 
         } else {
           const updateData = { lastLoginAt: serverTimestamp() };
-          setDoc(userRef, updateData, { merge: true })
+          updateDoc(userRef, updateData)
             .catch((serverError) => {
                 const permissionError = new FirestorePermissionError({
                     path: userRef.path,

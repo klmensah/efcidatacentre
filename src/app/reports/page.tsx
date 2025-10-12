@@ -1,12 +1,11 @@
 
 'use client';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from "date-fns"
-import { Calendar as CalendarIcon, Download } from "lucide-react"
-
+import { Calendar as CalendarIcon, Download, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from '@/components/ui/button';
 import {
@@ -24,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
@@ -33,8 +32,8 @@ import { type UserProfile } from '@/firebase/auth/use-user';
 import { collection } from 'firebase/firestore';
 
 const FormSchema = z.object({
-  reportType: z.enum(['income_summary', 'expenditure_summary', 'income_vs_expenditure', 'tithers', 'monthly_contributions']),
-  branch: z.string().optional(),
+  reportType: z.enum(['income_summary', 'expenditure_summary', 'income_vs_expenditure', 'tithers', 'monthly_contributions', 'service_data', 'members']),
+  branchId: z.string().optional(),
   startDate: z.date({
     required_error: "A start date is required.",
   }),
@@ -49,22 +48,24 @@ export default function ReportsPage() {
   const [isStartDatePickerOpen, setStartDatePickerOpen] = useState(false);
   const [isEndDatePickerOpen, setEndDatePickerOpen] = useState(false);
   const { profile } = useUser();
-  const userRole = profile?.role;
   const firestore = useFirestore();
 
   const usersQuery = useMemoFirebase(() => {
-    if (!firestore || userRole !== 'admin') return null;
+    if (!firestore || profile?.role !== 'admin') return null;
     return collection(firestore, 'users');
-  }, [firestore, userRole]);
+  }, [firestore, profile?.role]);
 
-  const { data: users } = useCollection<UserProfile>(usersQuery);
+  const { data: users, isLoading: isLoadingUsers } = useCollection<UserProfile>(usersQuery);
 
   const branchOptions = useMemo(() => {
     if (!users) return [];
-    const branchNames = users
-        .map(user => user.branchName)
-        .filter((name): name is string => !!name && name !== 'Admin');
-    return [...new Set(branchNames)];
+    const branches = users
+        .map(user => ({ name: user.branchName, id: user.branchId }))
+        .filter((branch): branch is {name: string, id: string} => !!branch.name && !!branch.id && branch.id !== 'admin');
+    
+    // Deduplicate branches
+    const uniqueBranches = Array.from(new Map(branches.map(item => [item.id, item])).values());
+    return uniqueBranches;
   }, [users]);
 
 
@@ -87,6 +88,7 @@ export default function ReportsPage() {
       <Card>
         <CardHeader>
           <CardTitle className="font-headline">Report Criteria</CardTitle>
+          <CardDescription>Select criteria to generate and export your report.</CardDescription>
         </CardHeader>
         <CardContent>
           <Form {...form}>
@@ -105,34 +107,35 @@ export default function ReportsPage() {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
+                          <SelectItem value="service_data">Service Data</SelectItem>
                           <SelectItem value="income_summary">Income Summary</SelectItem>
                           <SelectItem value="expenditure_summary">Expenditure Summary</SelectItem>
-                          <SelectItem value="income_vs_expenditure">Income vs Expenditure</SelectItem>
-                          <SelectItem value="tithers">Tithers Report</SelectItem>
                           <SelectItem value="monthly_contributions">Monthly Contributions</SelectItem>
+                          <SelectItem value="tithers">Tithers Report</SelectItem>
+                          <SelectItem value="members">Member Directory</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-                 {userRole === 'admin' && (
+                 {profile?.role === 'admin' && (
                   <FormField
                     control={form.control}
-                    name="branch"
+                    name="branchId"
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Branch</FormLabel>
                         <Select onValueChange={field.onChange} defaultValue={field.value}>
                           <FormControl>
                             <SelectTrigger>
-                              <SelectValue placeholder="Select a branch" />
+                                {isLoadingUsers ? <Loader2 className='h-4 w-4 animate-spin' /> : <SelectValue placeholder="Select a branch" />}
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
                             <SelectItem value="all">All Branches</SelectItem>
-                            {branchOptions.map(branchName => (
-                              <SelectItem key={branchName} value={branchName}>{branchName}</SelectItem>
+                            {branchOptions.map(branch => (
+                              <SelectItem key={branch.id} value={branch.id}>{branch.name}</SelectItem>
                             ))}
                           </SelectContent>
                         </Select>

@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useFirebase } from '@/firebase';
+import { useFirebase, useMemoFirebase } from '@/firebase';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { doc, setDoc, getDoc, serverTimestamp, DocumentReference } from 'firebase/firestore';
 import { useEffect, useMemo } from 'react';
@@ -25,7 +25,7 @@ export type UserProfile = {
 export const useUser = () => {
   const { user, isUserLoading, userError, firestore } = useFirebase();
 
-  const userDocRef = useMemo(() => {
+  const userDocRef = useMemoFirebase(() => {
     if (!user || !firestore) return null;
     return doc(firestore, 'users', user.uid) as DocumentReference<UserProfile>;
   }, [user, firestore]);
@@ -69,7 +69,7 @@ export const useUser = () => {
             localStorage.removeItem('branchName');
             localStorage.removeItem('displayName');
 
-            setDoc(userRef, newUserProfile)
+            setDoc(userRef, newUserProfile, { merge: true })
               .catch((serverError) => {
                   const permissionError = new FirestorePermissionError({
                       path: userRef.path,

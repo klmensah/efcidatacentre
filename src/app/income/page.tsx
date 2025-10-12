@@ -85,7 +85,7 @@ export default function IncomePage() {
     if (profile?.role === 'admin') {
       return collectionGroup(firestore, 'income');
     }
-    if (!profile?.branchId || profile?.branchId === 'admin') return null;
+    if (!profile?.branchId) return null;
     return collection(firestore, 'branches', profile.branchId, 'income');
   }, [firestore, profile?.branchId, profile?.role]);
 
@@ -526,5 +526,3 @@ export default function IncomePage() {
     </div>
   );
 }
-
-    

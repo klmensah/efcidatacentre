@@ -40,33 +40,36 @@ export default function DataAnalysisClient() {
   const { toast } = useToast();
   const firestore = useFirestore();
 
-  const now = new Date();
-  const twoMonthsAgo = subMonths(now, 2);
-  const startOfTwoMonthsAgo = new Date(twoMonthsAgo.getFullYear(), twoMonthsAgo.getMonth(), 1);
+  const timeRange = useMemo(() => {
+    const now = new Date();
+    const twoMonthsAgo = subMonths(now, 2);
+    const startOfTwoMonthsAgo = new Date(twoMonthsAgo.getFullYear(), twoMonthsAgo.getMonth(), 1);
+    return { now, startOfTwoMonthsAgo };
+  }, []);
 
   const incomeQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(
       collectionGroup(firestore, 'income'),
-      where('serviceDate', '>=', Timestamp.fromDate(startOfTwoMonthsAgo))
+      where('serviceDate', '>=', Timestamp.fromDate(timeRange.startOfTwoMonthsAgo))
     );
-  }, [firestore]);
+  }, [firestore, timeRange.startOfTwoMonthsAgo]);
 
   const expenditureQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(
       collectionGroup(firestore, 'expenditures'),
-       where('paymentDate', '>=', Timestamp.fromDate(startOfTwoMonthsAgo))
+       where('paymentDate', '>=', Timestamp.fromDate(timeRange.startOfTwoMonthsAgo))
     );
-  }, [firestore]);
+  }, [firestore, timeRange.startOfTwoMonthsAgo]);
 
   const serviceDataQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(
       collectionGroup(firestore, 'service_data'),
-       where('serviceDate', '>=', Timestamp.fromDate(startOfTwoMonthsAgo))
+       where('serviceDate', '>=', Timestamp.fromDate(timeRange.startOfTwoMonthsAgo))
     );
-  }, [firestore]);
+  }, [firestore, timeRange.startOfTwoMonthsAgo]);
 
   const { data: incomeRecords } = useCollection<IncomeRecord>(incomeQuery);
   const { data: expenditureRecords } = useCollection<Expenditure>(expenditureQuery);
@@ -80,6 +83,7 @@ export default function DataAnalysisClient() {
     setIsLoading(true);
     setAnalysisResult(null);
 
+    const { now } = timeRange;
     const currentMonth = getMonth(now);
     const currentYear = getYear(now);
     const prevMonthDate = subMonths(now, 1);

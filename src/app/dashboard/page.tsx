@@ -1,10 +1,11 @@
+
 'use client';
 import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { DollarSign, ArrowLeftRight, HandCoins, Users, Loader2 } from 'lucide-react';
 import StatCard from '@/components/dashboard/stat-card';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, Timestamp, collectionGroup } from 'firebase/firestore';
+import { collection, query, collectionGroup } from 'firebase/firestore';
 import { type UserProfile } from '@/firebase/auth/use-user';
 import { IncomeRecord, Expenditure, Tither, ServiceData } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -29,8 +30,8 @@ const aggregateDataByMonth = (records: any[], dateField: string, valueField: str
     const monthlyData = new Map<string, number>();
 
     records.forEach(record => {
-        if (!record[dateField]) return;
-        const date = (record[dateField] as Timestamp).toDate();
+        if (!record[dateField] || !record[dateField].toDate) return;
+        const date = record[dateField].toDate();
         const monthKey = format(startOfMonth(date), 'MMM yyyy');
         const value = typeof valueField === 'function' ? valueField(record) : record[valueField];
         
@@ -283,3 +284,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    

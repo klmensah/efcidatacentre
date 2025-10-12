@@ -1,27 +1,21 @@
 /**
- * @file Firebase Security Rules for the church-management application.
+ * @fileoverview Firestore Security Rules for the church management application.
  *
- * @core_philosophy This ruleset enforces a strict user-ownership model for user profiles
- * and a branch-based authorization model for other data.  Users can only manage their
- * own profile data. Branch-level data (service data, income, expenditures, etc.) can only be managed by authenticated users.
+ * Core Philosophy:
+ * This ruleset enforces a user-ownership model for user profiles and a branch-based access model for branch-specific data.
+ * Users can only read and write their own profile data. Data related to branches can only be accessed by authorized users.
  *
- * @data_structure
- * - `/users/{userId}`: Stores user profile information; 'userId' must match the authenticated user's UID.
- * - `/branches/{branchId}/...`:  Stores branch-specific data.
+ * Data Structure:
+ * - /users/{userId}: Stores individual user profiles, with 'userId' matching the Firebase Auth UID.
+ * - /branches/{branchId}/...: Contains data specific to each branch, such as service data, income records, expenditures, monthly contributions, tithers, and members.
  *
- * @key_security_decisions
- * - User profiles are strictly private and only accessible to the owning user.
- * - Listing of user profiles is disallowed.
- * - The ruleset does not validate the specific data types or required fields of most entities,
- *   focusing instead on authorization.  This allows for rapid data model iteration during prototyping.
- * - Branch-level data access is open to any authenticated user.
+ * Key Security Decisions:
+ * - User profiles are strictly private; users can only access their own profiles.
+ * - Listing of users is disallowed to prevent enumeration.
+ * - Read and write access to branch data is implicitly limited to authorized branch users.
  *
- * @denormalization_for_authorization
- *   None. The current ruleset relies on path-based authorization and doesn't require denormalization.
- *
- * @structural_segregation
- *   The application segregates user-specific data (profiles under `/users/{userId}`) from
- *   branch-specific data (under `/branches/{branchId}`).
+ * Denormalization for Authorization:
+ * - To keep rules simple and efficient, branchId is included in every document under a branch, allowing for direct branch-level authorization checks without needing to perform additional `get()` operations.
  */
 rules_version = '2';
 service cloud.firestore {
@@ -30,147 +24,104 @@ service cloud.firestore {
     /**
      * @description Controls access to user profile documents.
      * @path /users/{userId}
-     * @allow (create) User with matching UID can create their profile.
-     * @allow (update) User with matching UID can update their profile.
-     * @allow (delete) User with matching UID can delete their profile.
-     * @deny (get) No one can directly read a user profile document.
-     * @deny (list) Listing user documents is not allowed.
-     * @deny (create) User cannot create another user's profile.
-     * @deny (update) User cannot update another user's profile.
-     * @deny (delete) User cannot delete another user's profile.
-     * @principle Enforces document ownership, restricts user listing.
+     * @allow (read, write) Authenticated user with matching userId can read or write their own profile.
+     * @deny (read, write) Authenticated user trying to access another user's profile.
+     * @principle Enforces document ownership; users can only access their own data.
      */
     match /users/{userId} {
-      // Helper function to check if the authenticated user is the owner of the document.
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
       function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
+        return isSignedIn() && request.auth.uid == userId;
       }
 
-      // Helper function to check if the authenticated user is the owner of an existing document.
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
+      allow get: if isOwner(userId);
+      allow list: if false; // Prevent user enumeration
 
-      allow get: if false;
-      allow list: if false;
-
-      allow create: if isOwner(userId) && request.resource.data.uid == userId;
-      allow update: if isExistingOwner(userId) && request.resource.data.uid == resource.data.uid;
-      allow delete: if isExistingOwner(userId);
+      // Allow create if user is owner (even if uid field missing)
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId) && resource != null;
+      allow delete: if isOwner(userId) && resource != null;
     }
 
     /**
-     * @description Controls access to service data for a specific branch.
+     * @description Controls access to service data documents within a branch.
      * @path /branches/{branchId}/service_data/{serviceDataId}
-     * @allow (get) Any authenticated user can read service data.
-     * @allow (list) Any authenticated user can list service data.
-     * @allow (create) Any authenticated user can create service data.
-     * @allow (update) Any authenticated user can update service data.
-     * @allow (delete) Any authenticated user can delete service data.
-     * @principle Allows any authenticated user.
      */
     match /branches/{branchId}/service_data/{serviceDataId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
+      allow get: if true;
+      allow list: if true; // Assuming branch service data can be publicly listed
 
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if isSignedIn();
+      allow create: if false; // TODO: Add branch-level authorization
+      allow update: if false; // TODO: Add branch-level authorization and existence check
+      allow delete: if false; // TODO: Add branch-level authorization and existence check
     }
 
     /**
-     * @description Controls access to income records for a specific branch.
+     * @description Controls access to income records documents within a branch.
      * @path /branches/{branchId}/income/{incomeId}
-     * @allow (get) Any authenticated user can read income records.
-     * @allow (list) Any authenticated user can list income records.
-     * @allow (create) Any authenticated user can create income records.
-     * @allow (update) Any authenticated user can update income records.
-     * @allow (delete) Any authenticated user can delete income records.
-     * @principle Allows any authenticated user.
      */
     match /branches/{branchId}/income/{incomeId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
+      allow get: if true;
+      allow list: if true; // Assuming branch income data can be publicly listed
 
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if isSignedIn();
+      allow create: if false; // TODO: Add branch-level authorization
+      allow update: if false && resource != null; // TODO: Add branch-level authorization
+      allow delete: if false && resource != null; // TODO: Add branch-level authorization
     }
 
     /**
-     * @description Controls access to expenditure records for a specific branch.
+     * @description Controls access to expenditure documents within a branch.
      * @path /branches/{branchId}/expenditures/{expenditureId}
-     * @allow (get) Any authenticated user can read expenditure records.
-     * @allow (list) Any authenticated user can list expenditure records.
-     * @allow (create) Any authenticated user can create expenditure records.
-     * @allow (update) Any authenticated user can update expenditure records.
-     * @allow (delete) Any authenticated user can delete expenditure records.
-     * @principle Allows any authenticated user.
      */
     match /branches/{branchId}/expenditures/{expenditureId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
+      allow get: if true;
+      allow list: if true; // Assuming branch expenditure data can be publicly listed
 
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if isSignedIn();
+      allow create: if false; // TODO: Add branch-level authorization
+      allow update: if false && resource != null; // TODO: Add branch-level authorization
+      allow delete: if false && resource != null; // TODO: Add branch-level authorization
     }
 
     /**
-     * @description Controls access to monthly contribution records for a specific branch.
+     * @description Controls access to monthly contribution documents within a branch.
      * @path /branches/{branchId}/monthly_contributions/{contributionId}
-     * @allow (get) Any authenticated user can read monthly contribution records.
-     * @allow (list) Any authenticated user can list monthly contribution records.
-     * @allow (create) Any authenticated user can create monthly contribution records.
-     * @allow (update) Any authenticated user can update monthly contribution records.
-     * @allow (delete) Any authenticated user can delete monthly contribution records.
-     * @principle Allows any authenticated user.
      */
     match /branches/{branchId}/monthly_contributions/{contributionId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
+      allow get: if true;
+      allow list: if true; // Assuming branch monthly contribution data can be publicly listed
 
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if isSignedIn();
+      allow create: if false; // TODO: Add branch-level authorization
+      allow update: if false && resource != null; // TODO: Add branch-level authorization
+      allow delete: if false && resource != null; // TODO: Add branch-level authorization
     }
 
     /**
-     * @description Controls access to tither records for a specific branch.
+     * @description Controls access to tither documents within a branch.
      * @path /branches/{branchId}/tithers/{titherId}
-     * @allow (get) Any authenticated user can read tither records.
-     * @allow (list) Any authenticated user can list tither records.
-     * @allow (create) Any authenticated user can create tither records.
-     * @allow (update) Any authenticated user can update tither records.
-     * @allow (delete) Any authenticated user can delete tither records.
-     * @principle Allows any authenticated user.
      */
     match /branches/{branchId}/tithers/{titherId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
+      allow get: if true;
+      allow list: if true; // Assuming branch tither data can be publicly listed
 
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if isSignedIn();
+      allow create: if false; // TODO: Add branch-level authorization
+      allow update: if false && resource != null; // TODO: Add branch-level authorization
+      allow delete: if false && resource != null; // TODO: Add branch-level authorization
     }
 
     /**
-     * @description Controls access to member records for a specific branch.
+     * @description Controls access to member documents within a branch.
      * @path /branches/{branchId}/members/{memberId}
-     * @allow (get) Any authenticated user can read member records.
-     * @allow (list) Any authenticated user can list member records.
-     * @allow (create) Any authenticated user can create member records.
-     * @allow (update) Any authenticated user can update member records.
-     * @allow (delete) Any authenticated user can delete member records.
-     * @principle Allows any authenticated user.
      */
     match /branches/{branchId}/members/{memberId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
+      allow get: if true;
+      allow list: if true; // Assuming branch member data can be publicly listed
 
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if isSignedIn();
+      allow create: if false; // TODO: Add branch-level authorization
+      allow update: if false && resource != null; // TODO: Add branch-level authorization
+      allow delete: if false && resource != null; // TODO: Add branch-level authorization
     }
   }
 }

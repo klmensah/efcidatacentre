@@ -27,7 +27,7 @@ import { type AnalyzeDataAnomaliesInput, type AnalyzeDataAnomaliesOutput } from 
 import { useToast } from '@/hooks/use-toast';
 import { subMonths, getMonth, getYear } from 'date-fns';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, collectionGroup, query, where, Timestamp } from 'firebase/firestore';
+import { collectionGroup, query, where, Timestamp } from 'firebase/firestore';
 import { IncomeRecord, Expenditure, ServiceData } from '@/lib/types';
 
 

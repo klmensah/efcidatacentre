@@ -28,6 +28,17 @@ exports.onUserCreate = functions.firestore
           error
         );
       }
+    } else {
+        // For branch users, set their role and branchId as custom claims
+        try {
+            await admin.auth().setCustomUserClaims(userId, {
+                role: newUser.role,
+                branchId: newUser.branchId
+            });
+            functions.logger.log(`Successfully set custom claims for branch user ${userId}.`);
+        } catch (error) {
+            functions.logger.error(`Failed to set custom claims for branch user ${userId}:`, error);
+        }
     }
     return null;
   });
@@ -44,22 +55,23 @@ exports.onUserRoleChange = functions.firestore
     const newData = change.after.data();
     const oldData = change.before.data();
 
-    // If the role hasn't changed, do nothing.
-    if (newData.role === oldData.role) {
+    // If the role and branchId haven't changed, do nothing.
+    if (newData.role === oldData.role && newData.branchId === oldData.branchId) {
       return null;
     }
 
-    const newRole = newData.role;
     functions.logger.log(
-      `Role for user ${userId} changed from '${oldData.role}' to '${newRole}'.`
+      `Claims for user ${userId} are being updated.`
     );
 
     try {
-      // Set the custom claim on the user's authentication token.
-      const claims = newRole ? { role: newRole } : {};
+      const claims = {
+        role: newData.role,
+        branchId: newData.branchId
+      };
       await admin.auth().setCustomUserClaims(userId, claims);
       functions.logger.log(
-        `Successfully set custom claims for user ${userId}. New role: ${newRole || 'none'}`
+        `Successfully set custom claims for user ${userId}. New claims: ${JSON.stringify(claims)}`
       );
     } catch (error) {
       functions.logger.error(

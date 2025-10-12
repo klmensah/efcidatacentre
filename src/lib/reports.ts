@@ -1,6 +1,9 @@
 
-import { Firestore, collection, getDocs, query, where, Timestamp, collectionGroup } from 'firebase/firestore';
+import { Firestore, collection, getDocs, query, where, Timestamp, collectionGroup, FirestoreError } from 'firebase/firestore';
 import { ServiceData, IncomeRecord, Expenditure, MonthlyContribution, Tither, Member } from './types';
+import { FirestorePermissionError } from '@/firebase/errors';
+import { errorEmitter } from '@/firebase/error-emitter';
+
 
 type ReportCriteria = {
     reportType: string;
@@ -47,27 +50,43 @@ export async function generateReportData(db: Firestore, criteria: ReportCriteria
 
     const fetchData = async (collectionName: string, dateField: string) => {
         let q;
+        let pathForError = '';
         if (branchId && branchId !== 'all') {
+             pathForError = `branches/${branchId}/${collectionName}`;
              q = query(
-                collection(db, `branches/${branchId}/${collectionName}`),
+                collection(db, pathForError),
                 where(dateField, '>=', Timestamp.fromDate(startDate)),
                 where(dateField, '<=', Timestamp.fromDate(endDate))
             );
         } else {
+             pathForError = collectionName;
              q = query(
                 collectionGroup(db, collectionName),
                 where(dateField, '>=', Timestamp.fromDate(startDate)),
                 where(dateField, '<=', Timestamp.fromDate(endDate))
             );
         }
-        const snapshot = await getDocs(q);
-        return snapshot.docs.map(doc => {
-            const docData = { id: doc.id, ...doc.data() };
-            if (branchId === 'all') {
-                return { ...docData, branchName: branchNameMap.get(docData.branchId) || 'Unknown' };
+        
+        try {
+            const snapshot = await getDocs(q);
+            return snapshot.docs.map(doc => {
+                const docData = { id: doc.id, ...doc.data() };
+                if (branchId === 'all') {
+                    return { ...docData, branchName: branchNameMap.get((docData as any).branchId) || 'Unknown' };
+                }
+                return docData;
+            });
+        } catch (e) {
+            if (e instanceof FirestoreError && e.code === 'permission-denied') {
+                const permissionError = new FirestorePermissionError({
+                    path: pathForError,
+                    operation: 'list',
+                });
+                errorEmitter.emit('permission-error', permissionError);
             }
-            return docData;
-        });
+            // Re-throw other errors
+            throw e;
+        }
     }
     
     let data: any[] = [];
@@ -103,19 +122,33 @@ export async function generateReportData(db: Firestore, criteria: ReportCriteria
             break;
         case 'members': {
              let q;
+             let pathForError = '';
             if (branchId && branchId !== 'all') {
-                q = query(collection(db, `branches/${branchId}/members`));
+                pathForError = `branches/${branchId}/members`;
+                q = query(collection(db, pathForError));
             } else {
-                q = query(collectionGroup(db, 'members'));
+                pathForError = 'members';
+                q = query(collectionGroup(db, pathForError));
             }
-            const snapshot = await getDocs(q);
-             data = snapshot.docs.map(doc => {
-                const docData = { id: doc.id, ...doc.data() } as Member;
-                 if (branchId === 'all') {
-                    return { ...docData, branchName: branchNameMap.get(docData.branchId) || 'Unknown' };
+            try {
+                const snapshot = await getDocs(q);
+                 data = snapshot.docs.map(doc => {
+                    const docData = { id: doc.id, ...doc.data() } as Member;
+                     if (branchId === 'all') {
+                        return { ...docData, branchName: branchNameMap.get(docData.branchId) || 'Unknown' };
+                    }
+                    return docData;
+                });
+            } catch (e) {
+                if (e instanceof FirestoreError && e.code === 'permission-denied') {
+                    const permissionError = new FirestorePermissionError({
+                        path: pathForError,
+                        operation: 'list',
+                    });
+                    errorEmitter.emit('permission-error', permissionError);
                 }
-                return docData;
-            });
+                throw e;
+            }
             break;
         }
         default:

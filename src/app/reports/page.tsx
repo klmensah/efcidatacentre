@@ -39,6 +39,7 @@ const FormSchema = z.object({
   quarter: z.string().optional(),
   branchId: z.string().optional(),
 }).refine(data => {
+    if (data.reportType === 'members') return true;
     if (data.periodType === 'monthly') return !!data.month;
     if (data.periodType === 'quarterly') return !!data.quarter;
     return true;
@@ -115,19 +116,24 @@ export default function ReportsPage() {
     
     try {
       const result = await generateReportData(firestore, data);
-      setReportData(result);
-      setIsGenerated(true);
-      toast({
-        title: "Report Generated",
-        description: `Your report is ready for preview and export.`,
-      });
+      if (result) {
+        setReportData(result);
+        setIsGenerated(true);
+        toast({
+            title: "Report Generated",
+            description: `Your report is ready for preview and export.`,
+        });
+      }
     } catch (error: any) {
       console.error("Report generation failed: ", error);
-      toast({
-        variant: "destructive",
-        title: "Error Generating Report",
-        description: error.message || "An unexpected error occurred.",
-      });
+      // Don't show toast here if it's a permission error, as the global listener will handle it.
+      if (error.name !== 'FirebaseError') {
+        toast({
+            variant: "destructive",
+            title: "Error Generating Report",
+            description: error.message || "An unexpected error occurred.",
+        });
+      }
     } finally {
         setIsLoading(false);
     }
@@ -141,6 +147,8 @@ export default function ReportsPage() {
     downloadAsCSV(reportData.data, reportType);
     toast({ title: "Exported as CSV", description: "Your report has been downloaded."});
   }
+
+  const showPeriodSelectors = reportType !== 'members';
 
   return (
     <div className="flex flex-col gap-8">
@@ -205,7 +213,7 @@ export default function ReportsPage() {
                     )}
                   />
                 )}
-                 <FormField
+                 {showPeriodSelectors && <FormField
                     control={form.control}
                     name="periodType"
                     render={({ field }) => (
@@ -225,9 +233,9 @@ export default function ReportsPage() {
                         <FormMessage />
                         </FormItem>
                     )}
-                />
+                />}
 
-                {periodType === 'monthly' && (
+                {showPeriodSelectors && periodType === 'monthly' && (
                      <FormField
                         control={form.control}
                         name="month"
@@ -245,7 +253,7 @@ export default function ReportsPage() {
                         )}
                     />
                 )}
-                {periodType === 'quarterly' && (
+                {showPeriodSelectors && periodType === 'quarterly' && (
                      <FormField
                         control={form.control}
                         name="quarter"
@@ -264,7 +272,7 @@ export default function ReportsPage() {
                     />
                 )}
 
-                <FormField
+                {showPeriodSelectors && <FormField
                     control={form.control}
                     name="year"
                     render={({ field }) => (
@@ -279,7 +287,7 @@ export default function ReportsPage() {
                             <FormMessage />
                         </FormItem>
                     )}
-                />
+                />}
               </div>
               <div className="flex justify-between items-center pt-4">
                 <Button type="submit" disabled={isLoading}>

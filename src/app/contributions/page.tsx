@@ -222,7 +222,15 @@ export default function ContributionsPage() {
                                               fromYear={2020}
                                               toYear={new Date().getFullYear()}
                                               disabled={(date) => date > new Date()}
-                                              className="p-0 [&_td]:hidden [&_thead]:hidden [&_[aria-label*='Previous']]:w-8 [&_[aria-label*='Previous']]:h-8 [&_[aria-label*='Next']]:w-8 [&_[aria-label*='Next']]:h-8 [&_[aria-label*='Go']]:text-sm [&_[role='grid']]:grid [&_[role='grid']]:grid-cols-3 [&_[role='grid']]:gap-1 [&_[role='gridcell']]:w-auto [&_[role='gridcell']]:h-auto [&_[role='gridcell']]:p-0 [&_[role='gridcell']_button]:w-full [&_[role='gridcell']_button]:h-auto [&_[role='gridcell']_button]:p-2"
+                                              classNames={{
+                                                day: "hidden",
+                                                thead: "hidden",
+                                                caption_label: "w-full",
+                                                month: "w-full",
+                                                months: "w-full",
+                                                caption_dropdowns: "w-full flex justify-center gap-2",
+                                                vhidden: "hidden"
+                                              }}
                                           />
                                       </PopoverContent>
                                   </Popover>

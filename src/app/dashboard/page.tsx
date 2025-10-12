@@ -52,7 +52,6 @@ export default function DashboardPage() {
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
   
   const usersQuery = useMemoFirebase(() => {
-    // IMPORTANT: Wait for profile to load before checking role.
     if (isProfileLoading || !firestore || profile?.role !== 'admin') return null;
     return collection(firestore, 'users');
   }, [firestore, profile?.role, isProfileLoading]);

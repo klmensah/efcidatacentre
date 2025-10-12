@@ -1,148 +1,94 @@
 /**
  * @file Firestore Security Rules
- * @description This ruleset enforces role-based access control, with 'admin' users having full read and write access,
- *              and 'branch' users restricted to branch-specific data.
- *
- * @dataStructure
- *  - `/users/{userId}`: User profiles, where `userId` matches the Firebase Auth UID.  Admins have full access.
- *  - `/branches/{branchId}/...`: Data nested under branches (service data, income, expenditures, etc.). Admins have full access,
- *    while 'branch' users have access only within their assigned `branchId`.
- *
- * @keySecurityDecisions
- *  - Admin Role: Admin users, identified via custom claims, bypass all other checks and have full read/write access.
- *  - Branch-Level Access: Branch users are limited to data within their assigned `branchId`.
- *  - No User Listing: Listing all users is disallowed for non-admins to protect user privacy.
- *
- * @denormalizationForAuthorization
- *  - User Role: The user's role is stored in their profile document at `/users/{userId}/role` and is also managed as a custom claim.
+ * @description This ruleset grants full read and write access to all users, including those not authenticated.
+ * This configuration is intended for prototyping and should NEVER be used in a production environment.
+ * Data Structure:
+ *  - /users/{userId}: Stores user profiles. 'userId' matches the Firebase Auth UID.
+ *  - /branches/{branchId}/...: All branch-specific data is stored under the /branches/{branchId} path.
+ *  - Subcollections under /branches/{branchId} include service_data, income, expenditures, monthly_contributions, tithers, and members.
+ * Key Security Decisions:
+ *  - All read and write operations are allowed for all users, authenticated or not. This is for rapid prototyping only.
+ *  - No data validation is performed.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Allows admins full access to user profiles. Branch users can only read their own profile.
+     * @description Allows full access to user profiles for all users.
      * @path /users/{userId}
-     * @allow (read, write) if request.auth.token.role == 'admin'
-     * @allow (get) if request.auth.uid == userId
-     * @deny (list) if true
-     * @principle Admin role grants full access; users can only read their own profile.
+     * @allow (create, update, delete, get, list) - Any user can create, update, delete, get or list user profiles.
+     * @principle Open access for prototyping purposes.
      */
     match /users/{userId} {
-      allow read, write: if isAdmin();
-      allow get: if isSignedIn() && isOwner(userId);
-      allow create: if isSignedIn() && isOwner(userId);
-      allow update: if isSignedIn() && isOwner(userId);
-      allow delete: if isSignedIn() && isOwner(userId);
-      allow list: if false;
+      allow get, list: if true;
+      allow create, update, delete: if true;
     }
 
     /**
-     * @description Allows admins full access to service data. Branch users can create, read, update, and delete service data in their own branch.
+     * @description Allows full access to service data for all users.
      * @path /branches/{branchId}/service_data/{serviceDataId}
-     * @allow (read, write) if isAdmin() || (isBranchUser() && resource.data.branchId == request.auth.token.branchId)
-     * @deny (write) if !isAdmin() && !isBranchUser()
-     * @principle Admin role grants full access; branch users can only modify data within their branch.
+     * @allow (create, update, delete, get, list) - Any user can create, update, delete, get or list service data.
+     * @principle Open access for prototyping purposes.
      */
     match /branches/{branchId}/service_data/{serviceDataId} {
-      allow read: if isAdmin() || (isBranchUser() && isBranchIdValid(branchId));
-      allow create: if isAdmin() || (isBranchUser() && isBranchIdValid(branchId));
-      allow update: if isAdmin() || (isBranchUser() && isBranchIdValid(branchId));
-      allow delete: if isAdmin() || (isBranchUser() && isBranchIdValid(branchId));
+      allow get, list: if true;
+      allow create, update, delete: if true;
     }
 
     /**
-     * @description Allows admins full access to income records. Branch users can create, read, update, and delete income records in their own branch.
+     * @description Allows full access to income records for all users.
      * @path /branches/{branchId}/income/{incomeId}
-     * @allow (read, write) if isAdmin() || (isBranchUser() && resource.data.branchId == request.auth.token.branchId)
-     * @deny (write) if !isAdmin() && !isBranchUser()
-     * @principle Admin role grants full access; branch users can only modify data within their branch.
+     * @allow (create, update, delete, get, list) - Any user can create, update, delete, get or list income records.
+     * @principle Open access for prototyping purposes.
      */
     match /branches/{branchId}/income/{incomeId} {
-      allow read: if isAdmin() || (isBranchUser() && isBranchIdValid(branchId));
-      allow create: if isAdmin() || (isBranchUser() && isBranchIdValid(branchId));
-      allow update: if isAdmin() || (isBranchUser() && isBranchIdValid(branchId));
-      allow delete: if isAdmin() || (isBranchUser() && isBranchIdValid(branchId));
+      allow get, list: if true;
+      allow create, update, delete: if true;
     }
 
     /**
-     * @description Allows admins full access to expenditures. Branch users can create, read, update, and delete expenditures in their own branch.
+     * @description Allows full access to expenditure logs for all users.
      * @path /branches/{branchId}/expenditures/{expenditureId}
-     * @allow (read, write) if isAdmin() || (isBranchUser() && resource.data.branchId == request.auth.token.branchId)
-     * @deny (write) if !isAdmin() && !isBranchUser()
-     * @principle Admin role grants full access; branch users can only modify data within their branch.
+     * @allow (create, update, delete, get, list) - Any user can create, update, delete, get or list expenditure logs.
+     * @principle Open access for prototyping purposes.
      */
     match /branches/{branchId}/expenditures/{expenditureId} {
-      allow read: if isAdmin() || (isBranchUser() && isBranchIdValid(branchId));
-      allow create: if isAdmin() || (isBranchUser() && isBranchIdValid(branchId));
-      allow update: if isAdmin() || (isBranchUser() && isBranchIdValid(branchId));
-      allow delete: if isAdmin() || (isBranchUser() && isBranchIdValid(branchId));
+      allow get, list: if true;
+      allow create, update, delete: if true;
     }
 
     /**
-     * @description Allows admins full access to monthly contributions. Branch users can create, read, update, and delete monthly contributions in their own branch.
+     * @description Allows full access to monthly contribution summaries for all users.
      * @path /branches/{branchId}/monthly_contributions/{contributionId}
-     * @allow (read, write) if isAdmin() || (isBranchUser() && resource.data.branchId == request.auth.token.branchId)
-     * @deny (write) if !isAdmin() && !isBranchUser()
-     * @principle Admin role grants full access; branch users can only modify data within their branch.
+     * @allow (create, update, delete, get, list) - Any user can create, update, delete, get or list monthly contribution summaries.
+     * @principle Open access for prototyping purposes.
      */
     match /branches/{branchId}/monthly_contributions/{contributionId} {
-      allow read: if isAdmin() || (isBranchUser() && isBranchIdValid(branchId));
-      allow create: if isAdmin() || (isBranchUser() && isBranchIdValid(branchId));
-      allow update: if isAdmin() || (isBranchUser() && isBranchIdValid(branchId));
-      allow delete: if isAdmin() || (isBranchUser() && isBranchIdValid(branchId));
+      allow get, list: if true;
+      allow create, update, delete: if true;
     }
 
     /**
-     * @description Allows admins full access to tithers. Branch users can create, read, update, and delete tithers in their own branch.
+     * @description Allows full access to tither information for all users.
      * @path /branches/{branchId}/tithers/{titherId}
-     * @allow (read, write) if isAdmin() || (isBranchUser() && resource.data.branchId == request.auth.token.branchId)
-     * @deny (write) if !isAdmin() && !isBranchUser()
-     * @principle Admin role grants full access; branch users can only modify data within their branch.
+     * @allow (create, update, delete, get, list) - Any user can create, update, delete, get or list tither information.
+     * @principle Open access for prototyping purposes.
      */
     match /branches/{branchId}/tithers/{titherId} {
-      allow read: if isAdmin() || (isBranchUser() && isBranchIdValid(branchId));
-      allow create: if isAdmin() || (isBranchUser() && isBranchIdValid(branchId));
-      allow update: if isAdmin() || (isBranchUser() && isBranchIdValid(branchId));
-      allow delete: if isAdmin() || (isBranchUser() && isBranchIdValid(branchId));
+      allow get, list: if true;
+      allow create, update, delete: if true;
     }
 
     /**
-     * @description Allows admins full access to members. Branch users can create, read, update, and delete members in their own branch.
+     * @description Allows full access to member directory information for all users.
      * @path /branches/{branchId}/members/{memberId}
-     * @allow (read, write) if isAdmin() || (isBranchUser() && resource.data.branchId == request.auth.token.branchId)
-     * @deny (write) if !isAdmin() && !isBranchUser()
-     * @principle Admin role grants full access; branch users can only modify data within their branch.
+     * @allow (create, update, delete, get, list) - Any user can create, update, delete, get or list member directory information.
+     * @principle Open access for prototyping purposes.
      */
     match /branches/{branchId}/members/{memberId} {
-      allow read: if isAdmin() || (isBranchUser() && isBranchIdValid(branchId));
-      allow create: if isAdmin() || (isBranchUser() && isBranchIdValid(branchId));
-      allow update: if isAdmin() || (isBranchUser() && isBranchIdValid(branchId));
-      allow delete: if isAdmin() || (isBranchUser() && isBranchIdValid(branchId));
-    }
-
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-    function isAdmin() {
-        return isSignedIn() && request.auth.token.role == 'admin';
-    }
-
-    function isBranchUser() {
-        return isSignedIn() && request.auth.token.role == 'branch';
-    }
-
-    function isBranchIdValid(branchId) {
-        return isSignedIn() && request.auth.token.branchId == branchId;
-    }
-
-    function isExistingOwner(userId) {
-      return isOwner(userId) && resource != null;
+      allow get, list: if true;
+      allow create, update, delete: if true;
     }
   }
 }

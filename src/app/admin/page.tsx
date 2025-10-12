@@ -1,7 +1,7 @@
 
 'use client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { BrainCircuit, DollarSign, Shield, Users } from 'lucide-react';
+import { BrainCircuit, DollarSign, Loader2, Shield, Users } from 'lucide-react';
 import StatCard from '@/components/dashboard/stat-card';
 import ReportChart from '@/components/dashboard/report-chart';
 import AttendanceChart from '@/components/dashboard/attendance-chart';
@@ -12,7 +12,15 @@ import AccessDenied from '@/components/access-denied';
 import { useUser } from '@/firebase';
 
 export default function AdminDashboardPage() {
-  const { profile } = useUser();
+  const { profile, isProfileLoading } = useUser();
+
+  if (isProfileLoading) {
+    return (
+      <div className="flex h-full w-full items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
 
   if (profile?.role !== 'admin') {
     return <AccessDenied message="You do not have permission to view this page. Please switch to an admin role to see the consolidated dashboard." />;

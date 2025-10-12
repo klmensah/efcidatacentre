@@ -19,7 +19,7 @@ import { FirestorePermissionError } from '@/firebase/errors';
 export default function ApprovalsPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
-  const { profile } = useUser();
+  const { profile, isProfileLoading } = useUser();
 
   const pendingUsersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -50,6 +50,14 @@ export default function ApprovalsPage() {
       });
   };
   
+  if (isProfileLoading) {
+    return (
+      <div className="flex h-full w-full items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+
   if (profile?.role !== 'admin') {
     return <AccessDenied message="You do not have permission to view this page." />;
   }

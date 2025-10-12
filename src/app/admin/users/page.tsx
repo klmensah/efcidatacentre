@@ -30,7 +30,7 @@ import {
 export default function UserManagementPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
-  const { profile } = useUser();
+  const { profile, isProfileLoading } = useUser();
   const [userToUpdate, setUserToUpdate] = useState<UserProfile | null>(null);
   const [isDialogOpen, setDialogOpen] = useState(false);
 
@@ -73,6 +73,14 @@ export default function UserManagementPage() {
     setUserToUpdate(null);
   };
   
+  if (isProfileLoading) {
+    return (
+      <div className="flex h-full w-full items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+
   if (profile?.role !== 'admin') {
     return <AccessDenied message="You do not have permission to view this page." />;
   }

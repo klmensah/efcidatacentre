@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { DollarSign, ArrowLeftRight, HandCoins, Users, Loader2 } from 'lucide-react';
 import StatCard from '@/components/dashboard/stat-card';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, Timestamp, orderBy, limit, collectionGroup, getDocs } from 'firebase/firestore';
+import { collection, query, Timestamp, collectionGroup } from 'firebase/firestore';
 import { type UserProfile } from '@/firebase/auth/use-user';
 import { IncomeRecord, Expenditure, Tither, ServiceData } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -59,28 +59,26 @@ export default function DashboardPage() {
 
   const { data: users, isLoading: isLoadingUsers } = useCollection<UserProfile>(usersQuery);
   
-  const isAllBranches = selectedBranchId === 'all';
-  
   // Queries
   const incomeQuery = useMemoFirebase(() => {
     if (!firestore || !selectedBranchId) return null;
-    return isAllBranches ? collectionGroup(firestore, 'income') : collection(firestore, 'branches', selectedBranchId, 'income');
-  }, [firestore, selectedBranchId, isAllBranches]);
+    return collection(firestore, 'branches', selectedBranchId, 'income');
+  }, [firestore, selectedBranchId]);
 
   const expenditureQuery = useMemoFirebase(() => {
     if (!firestore || !selectedBranchId) return null;
-    return isAllBranches ? collectionGroup(firestore, 'expenditures') : collection(firestore, 'branches', selectedBranchId, 'expenditures');
-  }, [firestore, selectedBranchId, isAllBranches]);
+    return collection(firestore, 'branches', selectedBranchId, 'expenditures');
+  }, [firestore, selectedBranchId]);
   
   const tithersQuery = useMemoFirebase(() => {
     if (!firestore || !selectedBranchId) return null;
-    return isAllBranches ? collectionGroup(firestore, 'tithers') : collection(firestore, 'branches', selectedBranchId, 'tithers');
-  }, [firestore, selectedBranchId, isAllBranches]);
+    return collection(firestore, 'branches', selectedBranchId, 'tithers');
+  }, [firestore, selectedBranchId]);
 
   const servicesQuery = useMemoFirebase(() => {
     if (!firestore || !selectedBranchId) return null;
-    return isAllBranches ? collectionGroup(firestore, 'service_data') : collection(firestore, 'branches', selectedBranchId, 'service_data');
-  }, [firestore, selectedBranchId, isAllBranches]);
+    return collection(firestore, 'branches', selectedBranchId, 'service_data');
+  }, [firestore, selectedBranchId]);
 
   // Data Hooks
   const { data: incomeRecords, isLoading: isLoadingIncome } = useCollection<IncomeRecord>(incomeQuery);
@@ -141,7 +139,7 @@ export default function DashboardPage() {
   }
 
   const branchName = profile?.role === 'admin' 
-    ? (selectedBranchId === 'all' ? 'All Branches' : branchOptions.find(b => b.id === selectedBranchId)?.name) 
+    ? (branchOptions.find(b => b.id === selectedBranchId)?.name) 
     : profile?.branchName;
 
   return (
@@ -165,7 +163,6 @@ export default function DashboardPage() {
                         <SelectValue placeholder="Select a branch..." />
                     </SelectTrigger>
                     <SelectContent>
-                        <SelectItem value="all">All Branches (Consolidated)</SelectItem>
                         {branchOptions.map(branch => (
                             <SelectItem key={branch.id} value={branch.id}>{branch.name}</SelectItem>
                         ))}

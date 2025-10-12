@@ -1,4 +1,3 @@
-
 'use client';
 import { useState, useMemo, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
@@ -169,6 +168,7 @@ export default function ReportsPage() {
   }
 
   const showPeriodSelectors = reportType !== 'members';
+  const analysisReady = !isProfileLoading && !isLoadingUsers;
 
   return (
     <div className="flex flex-col gap-8">
@@ -350,7 +350,7 @@ export default function ReportsPage() {
                     <CardDescription>Let AI analyze your branch data to find unusual patterns or potential issues.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <DataAnalysisClient />
+                    {analysisReady ? <DataAnalysisClient /> : <div className="flex items-center justify-center h-40"><Loader2 className="h-6 w-6 animate-spin mr-2" /> <span>Loading analysis tool...</span></div>}
                 </CardContent>
              </Card>
         </TabsContent>

@@ -42,7 +42,9 @@ export const useUser = () => {
 
       getDoc(userRef).then(userDoc => {
         if (!userDoc.exists()) {
-            const isAdmin = process.env.NEXT_PUBLIC_ADMIN_EMAIL === firebaseUser.email;
+            const isAdminByEmail = process.env.NEXT_PUBLIC_ADMIN_EMAIL === firebaseUser.email;
+            
+            // These values are temporarily stored during the signup process
             const branchName = localStorage.getItem('branchName') || 'Default Branch';
             const displayName = localStorage.getItem('displayName') || firebaseUser.displayName;
 
@@ -51,12 +53,16 @@ export const useUser = () => {
                 email: firebaseUser.email,
                 displayName: displayName,
                 photoURL: firebaseUser.photoURL,
-                branchName: isAdmin ? 'Admin' : branchName,
-                role: isAdmin ? 'admin' : 'branch',
-                status: isAdmin ? 'approved' : 'pending',
+                branchName: isAdminByEmail ? 'Admin' : branchName,
+                role: isAdminByEmail ? 'admin' : 'branch',
+                status: isAdminByEmail ? 'approved' : 'pending',
                 createdAt: serverTimestamp(),
                 lastLoginAt: serverTimestamp(),
             };
+
+            // Clear the temporary storage
+            localStorage.removeItem('branchName');
+            localStorage.removeItem('displayName');
 
           setDoc(userRef, newUserProfile)
             .catch((serverError) => {

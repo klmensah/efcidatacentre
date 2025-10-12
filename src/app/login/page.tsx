@@ -53,6 +53,7 @@ export default function LoginPage() {
     setIsLoading(true);
 
     // Temporarily store branch and display name for use after user creation
+    // This allows the useUser hook to pick them up when creating the Firestore profile
     localStorage.setItem('branchName', signUpBranch);
     localStorage.setItem('displayName', signUpName);
 
@@ -71,15 +72,15 @@ export default function LoginPage() {
       // The AuthGuard will handle redirection after the user object is processed
     } catch (error: any) {
       console.error("Sign-up error", error);
+      // Clear storage on failure
+      localStorage.removeItem('branchName');
+      localStorage.removeItem('displayName');
       toast({
         variant: "destructive",
         title: "Sign-up Failed",
         description: error.message || "An unexpected error occurred. Please try again.",
       });
     } finally {
-      // Clear storage after attempt. The useUser hook will have already read it.
-      localStorage.removeItem('branchName');
-      localStorage.removeItem('displayName');
       setIsLoading(false);
     }
   };
@@ -173,7 +174,7 @@ export default function LoginPage() {
                                 onChange={(e) => setSignUpBranch(e.target.value)}
                                 required
                             />
-                             <p className="text-xs text-muted-foreground">Admin users should enter 'Admin' as branch.</p>
+                             <p className="text-xs text-muted-foreground">To create an admin account, sign up with the designated admin email and enter 'Admin' as the branch name.</p>
                         </div>
                         <Button type="submit" className="w-full" disabled={isLoading}>
                              {isLoading ? 'Creating Account...' : 'Sign Up'}

@@ -202,7 +202,6 @@ export default function ReportsPage() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="all">All Branches</SelectItem>
                             {branchOptions.map(branch => (
                               <SelectItem key={branch.id} value={branch.id}>{branch.name}</SelectItem>
                             ))}

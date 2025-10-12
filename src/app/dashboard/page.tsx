@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { DollarSign, ArrowLeftRight, HandCoins, Users, Loader2 } from 'lucide-react';
 import StatCard from '@/components/dashboard/stat-card';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, Timestamp, orderBy, limit } from 'firebase/firestore';
+import { collection, query, where, Timestamp, orderBy, limit, collectionGroup } from 'firebase/firestore';
 import { type UserProfile } from '@/firebase/auth/use-user';
 import { IncomeRecord, Expenditure, Tither, ServiceData } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -52,9 +52,10 @@ export default function DashboardPage() {
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
   
   const usersQuery = useMemoFirebase(() => {
-    if (!firestore || profile?.role !== 'admin') return null;
+    // IMPORTANT: Wait for profile to load before checking role.
+    if (isProfileLoading || !firestore || profile?.role !== 'admin') return null;
     return collection(firestore, 'users');
-  }, [firestore, profile?.role]);
+  }, [firestore, profile?.role, isProfileLoading]);
 
   const { data: users, isLoading: isLoadingUsers } = useCollection<UserProfile>(usersQuery);
 
@@ -272,5 +273,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    

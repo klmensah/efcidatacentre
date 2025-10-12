@@ -30,6 +30,7 @@ const aggregateDataByMonth = (records: any[], dateField: string, valueField: str
     const monthlyData = new Map<string, number>();
 
     records.forEach(record => {
+        if (!record[dateField]) return;
         const date = (record[dateField] as Timestamp).toDate();
         const monthKey = format(startOfMonth(date), 'MMM yyyy');
         const value = typeof valueField === 'function' ? valueField(record) : record[valueField];
@@ -50,12 +51,6 @@ export default function DashboardPage() {
   const firestore = useFirestore();
 
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
-  const [isLoadingData, setIsLoadingData] = useState(false);
-  
-  const [incomeRecords, setIncomeRecords] = useState<IncomeRecord[]>([]);
-  const [expenditureRecords, setExpenditureRecords] = useState<Expenditure[]>([]);
-  const [titherRecords, setTitherRecords] = useState<Tither[]>([]);
-  const [serviceRecords, setServiceRecords] = useState<ServiceData[]>([]);
 
   const usersQuery = useMemoFirebase(() => {
     if (isProfileLoading || !firestore || profile?.role !== 'admin') return null;
@@ -63,6 +58,36 @@ export default function DashboardPage() {
   }, [firestore, profile?.role, isProfileLoading]);
 
   const { data: users, isLoading: isLoadingUsers } = useCollection<UserProfile>(usersQuery);
+  
+  const isAllBranches = selectedBranchId === 'all';
+  
+  // Queries
+  const incomeQuery = useMemoFirebase(() => {
+    if (!firestore || !selectedBranchId) return null;
+    return isAllBranches ? collectionGroup(firestore, 'income') : collection(firestore, 'branches', selectedBranchId, 'income');
+  }, [firestore, selectedBranchId, isAllBranches]);
+
+  const expenditureQuery = useMemoFirebase(() => {
+    if (!firestore || !selectedBranchId) return null;
+    return isAllBranches ? collectionGroup(firestore, 'expenditures') : collection(firestore, 'branches', selectedBranchId, 'expenditures');
+  }, [firestore, selectedBranchId, isAllBranches]);
+  
+  const tithersQuery = useMemoFirebase(() => {
+    if (!firestore || !selectedBranchId) return null;
+    return isAllBranches ? collectionGroup(firestore, 'tithers') : collection(firestore, 'branches', selectedBranchId, 'tithers');
+  }, [firestore, selectedBranchId, isAllBranches]);
+
+  const servicesQuery = useMemoFirebase(() => {
+    if (!firestore || !selectedBranchId) return null;
+    return isAllBranches ? collectionGroup(firestore, 'service_data') : collection(firestore, 'branches', selectedBranchId, 'service_data');
+  }, [firestore, selectedBranchId, isAllBranches]);
+
+  // Data Hooks
+  const { data: incomeRecords, isLoading: isLoadingIncome } = useCollection<IncomeRecord>(incomeQuery);
+  const { data: expenditureRecords, isLoading: isLoadingExpenditure } = useCollection<Expenditure>(expenditureQuery);
+  const { data: titherRecords, isLoading: isLoadingTithers } = useCollection<Tither>(tithersQuery);
+  const { data: serviceRecords, isLoading: isLoadingServices } = useCollection<ServiceData>(servicesQuery);
+
 
   const branchOptions = useMemo(() => {
     if (!users) return [];
@@ -80,64 +105,23 @@ export default function DashboardPage() {
     }
   }, [profile]);
   
-  useEffect(() => {
-    const fetchDataForBranch = async () => {
-        if (!firestore || !selectedBranchId) {
-            setIncomeRecords([]);
-            setExpenditureRecords([]);
-            setTitherRecords([]);
-            setServiceRecords([]);
-            return;
-        }
-
-        setIsLoadingData(true);
-        try {
-            const incomeQuery = query(collection(firestore, 'branches', selectedBranchId, 'income'));
-            const expenditureQuery = query(collection(firestore, 'branches', selectedBranchId, 'expenditures'));
-            const tithersQuery = query(collection(firestore, 'branches', selectedBranchId, 'tithers'));
-            const servicesQuery = query(collection(firestore, 'branches', selectedBranchId, 'service_data'));
-
-            const [incomeSnap, expenditureSnap, tithersSnap, servicesSnap] = await Promise.all([
-                getDocs(incomeQuery),
-                getDocs(expenditureQuery),
-                getDocs(tithersQuery),
-                getDocs(servicesQuery)
-            ]);
-            
-            setIncomeRecords(incomeSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as IncomeRecord)));
-            setExpenditureRecords(expenditureSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Expenditure)));
-            setTitherRecords(tithersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Tither)));
-            setServiceRecords(servicesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as ServiceData)));
-
-        } catch (error) {
-            console.error("Error fetching branch data:", error);
-            // Optionally, set an error state here and show a toast
-        } finally {
-            setIsLoadingData(false);
-        }
-    };
-
-    fetchDataForBranch();
-  }, [firestore, selectedBranchId]);
-
-
   const totalIncome = useMemo(() => 
-    incomeRecords.reduce((sum, record) => sum + record.firstOffering + record.secondOffering + record.childrenOffering + record.tithes + record.covenantOffering + record.thanksgivingOffering + record.specialDonations, 0),
+    incomeRecords?.reduce((sum, record) => sum + record.firstOffering + record.secondOffering + record.childrenOffering + record.tithes + record.covenantOffering + record.thanksgivingOffering + record.specialDonations, 0) ?? 0,
     [incomeRecords]
   );
   
   const totalExpenditure = useMemo(() => 
-    expenditureRecords.reduce((sum, record) => sum + record.amount, 0),
+    expenditureRecords?.reduce((sum, record) => sum + record.amount, 0) ?? 0,
     [expenditureRecords]
   );
 
   const totalTithes = useMemo(() =>
-    titherRecords.reduce((sum, record) => sum + record.amount, 0),
+    titherRecords?.reduce((sum, record) => sum + record.amount, 0) ?? 0,
     [titherRecords]
   );
 
    const totalAttendance = useMemo(() =>
-    serviceRecords.reduce((sum, record) => sum + record.attendance.total, 0),
+    serviceRecords?.reduce((sum, record) => sum + record.attendance.total, 0) ?? 0,
     [serviceRecords]
   );
 
@@ -146,6 +130,7 @@ export default function DashboardPage() {
   const tithersChartData = useMemo(() => aggregateDataByMonth(titherRecords, 'date', 'amount'), [titherRecords]);
   const attendanceChartData = useMemo(() => aggregateDataByMonth(serviceRecords, 'serviceDate', (rec) => rec.attendance.total), [serviceRecords]);
 
+  const isLoadingData = isLoadingIncome || isLoadingExpenditure || isLoadingTithers || isLoadingServices;
 
   if (isProfileLoading || (profile?.role === 'admin' && isLoadingUsers)) {
     return (
@@ -155,7 +140,9 @@ export default function DashboardPage() {
     );
   }
 
-  const branchName = profile?.role === 'admin' ? branchOptions.find(b => b.id === selectedBranchId)?.name : profile?.branchName;
+  const branchName = profile?.role === 'admin' 
+    ? (selectedBranchId === 'all' ? 'All Branches' : branchOptions.find(b => b.id === selectedBranchId)?.name) 
+    : profile?.branchName;
 
   return (
     <div className="flex flex-col gap-8">
@@ -178,6 +165,7 @@ export default function DashboardPage() {
                         <SelectValue placeholder="Select a branch..." />
                     </SelectTrigger>
                     <SelectContent>
+                        <SelectItem value="all">All Branches (Consolidated)</SelectItem>
                         {branchOptions.map(branch => (
                             <SelectItem key={branch.id} value={branch.id}>{branch.name}</SelectItem>
                         ))}
@@ -293,5 +281,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    

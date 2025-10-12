@@ -42,11 +42,19 @@ const adminNavItems = [
 
 export function Nav() {
   const pathname = usePathname();
-  const { profile } = useUser();
+  const { profile, isProfileLoading } = useUser();
+  
+  if (isProfileLoading) {
+    // Do not render anything until the user profile and role are loaded.
+    // This prevents race conditions where components might try to render
+    // admin-only content before the role is confirmed.
+    return null;
+  }
+  
   const userRole = profile?.role;
 
   const getIsActive = (href: string) => {
-    if (href === '/dashboard') return pathname === '/' || pathname === '/dashboard';
+    if (href === '/dashboard') return pathname === '/' || pathname === '/dashboard' || pathname === '/admin';
     return pathname.startsWith(href);
   }
 
@@ -122,5 +130,3 @@ export function Nav() {
   // Fallback for loading state or other roles
   return null;
 }
-
-    

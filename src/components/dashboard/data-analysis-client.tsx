@@ -1,5 +1,6 @@
+
 'use client';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -24,18 +25,53 @@ import { Loader2, AlertCircle, Sparkles } from 'lucide-react';
 import { runDataAnomalyAnalysis } from '@/app/actions';
 import { type AnalyzeDataAnomaliesInput, type AnalyzeDataAnomaliesOutput } from '@/ai/flows/analyze-data-anomalies';
 import { useToast } from '@/hooks/use-toast';
-import { useAppStore } from '@/hooks/use-store';
 import { subMonths, getMonth, getYear } from 'date-fns';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, query, where, Timestamp } from 'firebase/firestore';
+import { IncomeRecord, Expenditure, ServiceData } from '@/lib/types';
+
 
 const FormSchema = z.object({
-  reportType: z.enum(['income_summary', 'expenditure_summary', 'income_vs_expenditure', 'tithers', 'monthly_contributions', 'attendance']),
+  reportType: z.enum(['income_summary', 'expenditure_summary', 'attendance']),
 });
 
 export default function DataAnalysisClient() {
   const [analysisResult, setAnalysisResult] = useState<AnalyzeDataAnomaliesOutput | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
-  const { incomeRecords, expenditureRecords, serviceRecords } = useAppStore();
+  const firestore = useFirestore();
+
+  const now = new Date();
+  const twoMonthsAgo = subMonths(now, 2);
+  const startOfTwoMonthsAgo = new Date(twoMonthsAgo.getFullYear(), twoMonthsAgo.getMonth(), 1);
+
+  const incomeQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(
+      collection(firestore, 'income'),
+      where('serviceDate', '>=', Timestamp.fromDate(startOfTwoMonthsAgo))
+    );
+  }, [firestore]);
+
+  const expenditureQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(
+      collection(firestore, 'expenditures'),
+       where('paymentDate', '>=', Timestamp.fromDate(startOfTwoMonthsAgo))
+    );
+  }, [firestore]);
+
+  const serviceDataQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(
+      collection(firestore, 'service_data'),
+       where('serviceDate', '>=', Timestamp.fromDate(startOfTwoMonthsAgo))
+    );
+  }, [firestore]);
+
+  const { data: incomeRecords } = useCollection<IncomeRecord>(incomeQuery);
+  const { data: expenditureRecords } = useCollection<Expenditure>(expenditureQuery);
+  const { data: serviceRecords } = useCollection<ServiceData>(serviceDataQuery);
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
@@ -45,7 +81,6 @@ export default function DataAnalysisClient() {
     setIsLoading(true);
     setAnalysisResult(null);
 
-    const now = new Date();
     const currentMonth = getMonth(now);
     const currentYear = getYear(now);
     const prevMonthDate = subMonths(now, 1);
@@ -61,24 +96,24 @@ export default function DataAnalysisClient() {
         switch (data.reportType) {
             case 'income_summary': 
                 analysisType = 'income';
-                const currentMonthIncome = incomeRecords.filter(r => getMonth(new Date(r.serviceDate)) === currentMonth && getYear(new Date(r.serviceDate)) === currentYear);
-                const prevMonthIncome = incomeRecords.filter(r => getMonth(new Date(r.serviceDate)) === prevMonth && getYear(new Date(r.serviceDate)) === prevYear);
+                const currentMonthIncome = incomeRecords?.filter(r => getMonth((r.serviceDate as Timestamp).toDate()) === currentMonth && getYear((r.serviceDate as Timestamp).toDate()) === currentYear);
+                const prevMonthIncome = incomeRecords?.filter(r => getMonth((r.serviceDate as Timestamp).toDate()) === prevMonth && getYear((r.serviceDate as Timestamp).toDate()) === prevYear);
                 reportData = JSON.stringify(currentMonthIncome);
                 previousReportData = JSON.stringify(prevMonthIncome);
                 break;
             
             case 'attendance': 
                 analysisType = 'attendance';
-                const currentMonthAttendance = serviceRecords.filter(r => getMonth(new Date(r.serviceDate)) === currentMonth && getYear(new Date(r.serviceDate)) === currentYear).map(r => r.attendance);
-                const prevMonthAttendance = serviceRecords.filter(r => getMonth(new Date(r.serviceDate)) === prevMonth && getYear(new Date(r.serviceDate)) === prevYear).map(r => r.attendance);
+                const currentMonthAttendance = serviceRecords?.filter(r => getMonth((r.serviceDate as Timestamp).toDate()) === currentMonth && getYear((r.serviceDate as Timestamp).toDate()) === currentYear).map(r => r.attendance);
+                const prevMonthAttendance = serviceRecords?.filter(r => getMonth((r.serviceDate as Timestamp).toDate()) === prevMonth && getYear((r.serviceDate as Timestamp).toDate()) === prevYear).map(r => r.attendance);
                 reportData = JSON.stringify(currentMonthAttendance);
                 previousReportData = JSON.stringify(prevMonthAttendance);
                 break;
             
             case 'expenditure_summary': 
                 analysisType = 'expenditures';
-                const currentMonthExpenditures = expenditureRecords.filter(r => getMonth(new Date(r.paymentDate)) === currentMonth && getYear(new Date(r.paymentDate)) === currentYear);
-                const prevMonthExpenditures = expenditureRecords.filter(r => getMonth(new Date(r.paymentDate)) === prevMonth && getYear(new Date(r.paymentDate)) === prevYear);
+                const currentMonthExpenditures = expenditureRecords?.filter(r => getMonth((r.paymentDate as Timestamp).toDate()) === currentMonth && getYear((r.paymentDate as Timestamp).toDate()) === currentYear);
+                const prevMonthExpenditures = expenditureRecords?.filter(r => getMonth((r.paymentDate as Timestamp).toDate()) === prevMonth && getYear((r.paymentDate as Timestamp).toDate()) === prevYear);
                 reportData = JSON.stringify(currentMonthExpenditures);
                 previousReportData = JSON.stringify(prevMonthExpenditures);
                 break;
@@ -138,9 +173,6 @@ export default function DataAnalysisClient() {
                     <SelectItem value="income_summary">Income Summary</SelectItem>
                     <SelectItem value="expenditure_summary">Expenditure Summary</SelectItem>
                     <SelectItem value="attendance">Attendance</SelectItem>
-                    <SelectItem value="income_vs_expenditure" disabled>Income vs Expenditure (AI not available)</SelectItem>
-                    <SelectItem value="tithers" disabled>Tithers Report (AI not available)</SelectItem>
-                    <SelectItem value="monthly_contributions" disabled>Monthly Contributions (AI not available)</SelectItem>
                   </SelectContent>
                 </Select>
                 <FormMessage />

@@ -30,6 +30,7 @@ import { ReportData } from '@/lib/types';
 import { generateReportData } from '@/lib/reports';
 import ReportPreview from '@/components/reports/report-preview';
 import { downloadAsCSV } from '@/lib/csv';
+import { Input } from '@/components/ui/input';
 
 const FormSchema = z.object({
   reportType: z.enum(['service_data', 'income_summary', 'expenditure_summary', 'income_vs_expenditure', 'monthly_contributions', 'tithers', 'members']),

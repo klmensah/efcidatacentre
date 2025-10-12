@@ -1,9 +1,8 @@
 
-import { Firestore, collection, getDocs, query, where, Timestamp, collectionGroup, FirestoreError } from 'firebase/firestore';
+import { Firestore, collection, getDocs, query, where, Timestamp, FirestoreError } from 'firebase/firestore';
 import { ServiceData, IncomeRecord, Expenditure, MonthlyContribution, Tither, Member } from './types';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { errorEmitter } from '@/firebase/error-emitter';
-
 
 type ReportCriteria = {
     reportType: string;
@@ -11,7 +10,7 @@ type ReportCriteria = {
     year: string;
     month?: string;
     quarter?: string;
-    branchId: string; // Ensure branchId is always a string
+    branchId: string;
 }
 
 export async function generateReportData(db: Firestore, criteria: ReportCriteria) {
@@ -21,10 +20,11 @@ export async function generateReportData(db: Firestore, criteria: ReportCriteria
         throw new Error("A specific branch must be selected to generate a report.");
     }
 
-    let startDate: Date, endDate: Date;
-    const numericYear = parseInt(year);
+    let startDate: Date | null = null;
+    let endDate: Date | null = null;
 
     if (reportType !== 'members') {
+        const numericYear = parseInt(year);
         if (periodType === 'monthly' && month) {
             const numericMonth = parseInt(month);
             startDate = new Date(numericYear, numericMonth, 1);
@@ -39,38 +39,35 @@ export async function generateReportData(db: Firestore, criteria: ReportCriteria
         }
     }
 
-
-    const periodLabel = reportType !== 'members' 
+    const periodLabel = reportType !== 'members' && startDate
         ? (periodType === 'monthly'
-            ? `${startDate!.toLocaleString('default', { month: 'long' })} ${year}`
+            ? `${startDate.toLocaleString('default', { month: 'long' })} ${year}`
             : `Q${quarter} ${year}`)
         : 'All Members';
 
-    const branchNameMap = new Map<string, string>();
     const usersSnapshot = await getDocs(query(collection(db, 'users'), where('branchId', '==', branchId)));
-    usersSnapshot.forEach(doc => {
-        const user = doc.data();
-        if(user.branchId && user.branchName) {
-            branchNameMap.set(user.branchId, user.branchName);
-        }
-    });
-    const branchName = branchNameMap.get(branchId) || 'Unknown Branch';
+    const branchName = usersSnapshot.docs.length > 0 ? usersSnapshot.docs[0].data().branchName : 'Unknown Branch';
 
-
-    const fetchData = async (collectionName: string, dateField: string) => {
+    const fetchData = async (collectionName: string, dateField?: string) => {
         const pathForError = `branches/${branchId}/${collectionName}`;
-        const q = query(
-            collection(db, pathForError),
-            where(dateField, '>=', Timestamp.fromDate(startDate)),
-            where(dateField, '<=', Timestamp.fromDate(endDate))
-        );
+        let q;
+        if (dateField && startDate && endDate) {
+             q = query(
+                collection(db, pathForError),
+                where(dateField, '>=', Timestamp.fromDate(startDate)),
+                where(dateField, '<=', Timestamp.fromDate(endDate))
+            );
+        } else {
+            q = query(collection(db, pathForError));
+        }
         
         try {
             const snapshot = await getDocs(q);
-            return snapshot.docs.map(doc => {
-                const docData = { id: doc.id, ...doc.data() };
-                return { ...docData, branchName };
-            });
+            return snapshot.docs.map(doc => ({
+                id: doc.id,
+                ...doc.data(),
+                branchName,
+            }));
         } catch (e) {
             if (e instanceof FirestoreError && e.code === 'permission-denied') {
                 const permissionError = new FirestorePermissionError({
@@ -79,63 +76,45 @@ export async function generateReportData(db: Firestore, criteria: ReportCriteria
                 });
                 errorEmitter.emit('permission-error', permissionError);
             }
-            // Re-throw other errors
+            // Re-throw the original or a generic error to be caught by the caller
             throw e;
         }
-    }
+    };
     
     let data: any[] = [];
     let summary: any = {};
 
     switch (reportType) {
         case 'service_data':
-            data = await fetchData('service_data', 'serviceDate') as ServiceData[];
+            data = await fetchData('service_data', 'serviceDate');
             break;
         case 'income_summary':
-            data = await fetchData('income', 'serviceDate') as IncomeRecord[];
+            data = await fetchData('income', 'serviceDate');
             summary.totalIncome = data.reduce((acc, cur) => acc + (cur.firstOffering + cur.secondOffering + cur.childrenOffering + cur.tithes + cur.covenantOffering + cur.thanksgivingOffering + cur.specialDonations), 0);
             break;
         case 'expenditure_summary':
-            data = await fetchData('expenditures', 'paymentDate') as Expenditure[];
+            data = await fetchData('expenditures', 'paymentDate');
             summary.totalExpenditure = data.reduce((acc, cur) => acc + cur.amount, 0);
             break;
         case 'income_vs_expenditure': {
-            const incomeData = await fetchData('income', 'serviceDate') as IncomeRecord[];
-            const expenditureData = await fetchData('expenditures', 'paymentDate') as Expenditure[];
+            const incomeData = await fetchData('income', 'serviceDate');
+            const expenditureData = await fetchData('expenditures', 'paymentDate');
             summary.totalIncome = incomeData.reduce((acc, cur) => acc + (cur.firstOffering + cur.secondOffering + cur.childrenOffering + cur.tithes + cur.covenantOffering + cur.thanksgivingOffering + cur.specialDonations), 0);
             summary.totalExpenditure = expenditureData.reduce((acc, cur) => acc + cur.amount, 0);
             summary.net = summary.totalIncome - summary.totalExpenditure;
-            data = [{ id: '1', ...summary }]; // Data for this report is just the summary
+            data = [{ id: '1', ...summary }];
             break;
         }
         case 'monthly_contributions':
-            data = await fetchData('monthly_contributions', 'monthYear') as MonthlyContribution[];
+            data = await fetchData('monthly_contributions', 'monthYear');
             summary.totalContributions = data.reduce((acc, cur) => acc + cur.contributionAmount, 0);
             break;
         case 'tithers':
-            data = await fetchData('tithers', 'date') as Tither[];
+            data = await fetchData('tithers', 'date');
             break;
-        case 'members': {
-             const pathForError = `branches/${branchId}/members`;
-             const q = query(collection(db, pathForError));
-            try {
-                const snapshot = await getDocs(q);
-                 data = snapshot.docs.map(doc => {
-                    const docData = { id: doc.id, ...doc.data() } as Member;
-                    return { ...docData, branchName };
-                });
-            } catch (e) {
-                if (e instanceof FirestoreError && e.code === 'permission-denied') {
-                    const permissionError = new FirestorePermissionError({
-                        path: pathForError,
-                        operation: 'list',
-                    });
-                    errorEmitter.emit('permission-error', permissionError);
-                }
-                throw e;
-            }
+        case 'members':
+            data = await fetchData('members');
             break;
-        }
         default:
             throw new Error("Unknown report type");
     }

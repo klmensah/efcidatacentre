@@ -98,7 +98,7 @@ export default function ServicesPage() {
       if (profile?.role === 'admin') {
         return query(collection(firestore, 'service_data'));
       }
-      if (!profile?.branchId) return null;
+      if (!profile?.branchId || profile.branchId === 'admin') return null;
       return collection(firestore, 'branches', profile.branchId, 'service_data');
   }, [firestore, profile?.branchId, profile?.role]);
 
@@ -109,7 +109,7 @@ export default function ServicesPage() {
   const children = form.watch("attendance.children");
 
   useEffect(() => {
-    const total = (male || 0) + (female || 0) + (children || 0);
+    const total = (Number(male) || 0) + (Number(female) || 0) + (Number(children) || 0);
     form.setValue('attendance.total', total);
   }, [male, female, children, form]);
 
@@ -297,7 +297,7 @@ export default function ServicesPage() {
              <div className="flex justify-center items-center h-40">
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
-        ) : serviceRecords && serviceRecords.length > 0 && (
+        ) : serviceRecords && serviceRecords.length > 0 ? (
             <Card>
                 <CardHeader>
                     <CardTitle className="font-headline">Saved Service Logs</CardTitle>
@@ -336,7 +336,9 @@ export default function ServicesPage() {
                     </Table>
                 </CardContent>
             </Card>
-        )}
+        ) : null}
     </div>
   );
 }
+
+    

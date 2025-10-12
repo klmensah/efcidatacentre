@@ -3,7 +3,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { Download, Loader2, Sparkles } from "lucide-react"
+import { Download, Loader2 } from "lucide-react"
 import { Button } from '@/components/ui/button';
 import {
   Form,
@@ -31,8 +31,6 @@ import ReportPreview from '@/components/reports/report-preview';
 import { downloadAsCSV } from '@/lib/csv';
 import { downloadAsPDF } from '@/lib/pdf';
 import { Input } from '@/components/ui/input';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import DataAnalysisClient from '@/components/dashboard/data-analysis-client';
 
 const FormSchema = z.object({
   reportType: z.enum(['service_data', 'income_summary', 'expenditure_summary', 'income_vs_expenditure', 'monthly_contributions', 'tithers', 'members']),
@@ -168,193 +166,170 @@ export default function ReportsPage() {
   }
 
   const showPeriodSelectors = reportType !== 'members';
-  const analysisReady = !isProfileLoading && !isLoadingUsers;
 
   return (
     <div className="flex flex-col gap-8">
-      <h1 className="text-3xl font-headline font-bold">Reports & Analysis</h1>
+      <h1 className="text-3xl font-headline font-bold">Generate Reports</h1>
 
-      <Tabs defaultValue="reports" className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="reports">Generate Reports</TabsTrigger>
-            <TabsTrigger value="analysis" disabled={profile?.role !== 'admin'}>
-                <Sparkles className="mr-2 h-4 w-4" />
-                AI Analysis
-            </TabsTrigger>
-        </TabsList>
-        <TabsContent value="reports">
-            <Card>
-                <CardHeader>
-                <CardTitle className="font-headline">Report Criteria</CardTitle>
-                <CardDescription>Select criteria to generate and export your report.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                    <div className="grid md:grid-cols-2 lg:grid-cols-5 gap-6 items-end">
-                        <FormField
+      <Card>
+        <CardHeader>
+          <CardTitle className="font-headline">Report Criteria</CardTitle>
+          <CardDescription>Select criteria to generate and export your report.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <div className="grid md:grid-cols-2 lg:grid-cols-5 gap-6 items-end">
+                <FormField
+                control={form.control}
+                name="reportType"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Report Type</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                        <SelectTrigger>
+                            <SelectValue placeholder="Select a report type" />
+                        </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                        <SelectItem value="service_data">Service Data</SelectItem>
+                        <SelectItem value="income_summary">Income Summary</SelectItem>
+                        <SelectItem value="expenditure_summary">Expenditure Summary</SelectItem>
+                        <SelectItem value="income_vs_expenditure">Income vs. Expenditure</SelectItem>
+                        <SelectItem value="monthly_contributions">Monthly Contributions</SelectItem>
+                        <SelectItem value="tithers">Tithers Report</SelectItem>
+                        <SelectItem value="members">Member Directory</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+                {profile?.role === 'admin' ? (
+                <FormField
+                    control={form.control}
+                    name="branchId"
+                    render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Branch</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                            <SelectTrigger>
+                                {isLoadingUsers ? <Loader2 className='h-4 w-4 animate-spin' /> : <SelectValue placeholder="Select a branch" />}
+                            </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                            {branchOptions.map(branch => (
+                            <SelectItem key={branch.id} value={branch.id}>{branch.name}</SelectItem>
+                            ))}
+                        </SelectContent>
+                        </Select>
+                        <FormMessage />
+                    </FormItem>
+                    )}
+                />
+                ) : (
+                    <FormItem>
+                        <FormLabel>Branch</FormLabel>
+                        <Input value={profile?.branchName || ''} disabled />
+                    </FormItem>
+                )}
+                {showPeriodSelectors && <FormField
+                    control={form.control}
+                    name="periodType"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Period</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl>
+                            <SelectTrigger>
+                                <SelectValue placeholder="Select period type" />
+                            </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                            <SelectItem value="monthly">Monthly</SelectItem>
+                            <SelectItem value="quarterly">Quarterly</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                />}
+
+                {showPeriodSelectors && periodType === 'monthly' && (
+                    <FormField
                         control={form.control}
-                        name="reportType"
+                        name="month"
                         render={({ field }) => (
                             <FormItem>
-                            <FormLabel>Report Type</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                <FormControl>
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Select a report type" />
-                                </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                <SelectItem value="service_data">Service Data</SelectItem>
-                                <SelectItem value="income_summary">Income Summary</SelectItem>
-                                <SelectItem value="expenditure_summary">Expenditure Summary</SelectItem>
-                                <SelectItem value="income_vs_expenditure">Income vs. Expenditure</SelectItem>
-                                <SelectItem value="monthly_contributions">Monthly Contributions</SelectItem>
-                                <SelectItem value="tithers">Tithers Report</SelectItem>
-                                <SelectItem value="members">Member Directory</SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <FormMessage />
-                            </FormItem>
-                        )}
-                        />
-                        {profile?.role === 'admin' ? (
-                        <FormField
-                            control={form.control}
-                            name="branchId"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Branch</FormLabel>
-                                <Select onValueChange={field.onChange} value={field.value}>
-                                <FormControl>
-                                    <SelectTrigger>
-                                        {isLoadingUsers ? <Loader2 className='h-4 w-4 animate-spin' /> : <SelectValue placeholder="Select a branch" />}
-                                    </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                    {branchOptions.map(branch => (
-                                    <SelectItem key={branch.id} value={branch.id}>{branch.name}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                                </Select>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        ) : (
-                            <FormItem>
-                                <FormLabel>Branch</FormLabel>
-                                <Input value={profile?.branchName || ''} disabled />
-                            </FormItem>
-                        )}
-                        {showPeriodSelectors && <FormField
-                            control={form.control}
-                            name="periodType"
-                            render={({ field }) => (
-                                <FormItem>
-                                <FormLabel>Period</FormLabel>
+                                <FormLabel>Month</FormLabel>
                                 <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                    <FormControl>
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Select period type" />
-                                    </SelectTrigger>
-                                    </FormControl>
+                                    <FormControl><SelectTrigger><SelectValue placeholder="Select month" /></SelectTrigger></FormControl>
                                     <SelectContent>
-                                    <SelectItem value="monthly">Monthly</SelectItem>
-                                    <SelectItem value="quarterly">Quarterly</SelectItem>
+                                        {months.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
                                     </SelectContent>
                                 </Select>
                                 <FormMessage />
-                                </FormItem>
-                            )}
-                        />}
-
-                        {showPeriodSelectors && periodType === 'monthly' && (
-                            <FormField
-                                control={form.control}
-                                name="month"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Month</FormLabel>
-                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                            <FormControl><SelectTrigger><SelectValue placeholder="Select month" /></SelectTrigger></FormControl>
-                                            <SelectContent>
-                                                {months.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
+                            </FormItem>
                         )}
-                        {showPeriodSelectors && periodType === 'quarterly' && (
-                            <FormField
-                                control={form.control}
-                                name="quarter"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Quarter</FormLabel>
-                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                            <FormControl><SelectTrigger><SelectValue placeholder="Select quarter" /></SelectTrigger></FormControl>
-                                            <SelectContent>
-                                                {quarters.map(q => <SelectItem key={q.value} value={q.value}>{q.label}</SelectItem>)}
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
+                    />
+                )}
+                {showPeriodSelectors && periodType === 'quarterly' && (
+                    <FormField
+                        control={form.control}
+                        name="quarter"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Quarter</FormLabel>
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <FormControl><SelectTrigger><SelectValue placeholder="Select quarter" /></SelectTrigger></FormControl>
+                                    <SelectContent>
+                                        {quarters.map(q => <SelectItem key={q.value} value={q.value}>{q.label}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                                <FormMessage />
+                            </FormItem>
                         )}
+                    />
+                )}
 
-                        {showPeriodSelectors && <FormField
-                            control={form.control}
-                            name="year"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Year</FormLabel>
-                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                        <FormControl><SelectTrigger><SelectValue placeholder="Select year" /></SelectTrigger></FormControl>
-                                        <SelectContent>
-                                            {years.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}
-                                        </SelectContent>
-                                    </Select>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />}
-                    </div>
-                    <div className="flex justify-between items-center pt-4">
-                        <Button type="submit" disabled={isLoading}>
-                            {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Generating...</> : "Generate Report"}
-                        </Button>
-                        <div className="flex gap-2">
-                            <Button variant="outline" disabled={!isGenerated} onClick={() => handleExport('pdf')}>
-                                <Download className="mr-2 h-4 w-4" />
-                                Export PDF
-                            </Button>
-                            <Button variant="outline" disabled={!isGenerated} onClick={() => handleExport('csv')}>
-                                <Download className="mr-2 h-4 w-4" />
-                                Export CSV
-                            </Button>
-                        </div>
-                    </div>
-                    </form>
-                </Form>
-                </CardContent>
-            </Card>
-        </TabsContent>
-        <TabsContent value="analysis">
-             <Card>
-                <CardHeader>
-                    <CardTitle className="font-headline">AI-Powered Data Anomaly Detection</CardTitle>
-                    <CardDescription>Let AI analyze your branch data to find unusual patterns or potential issues.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    {analysisReady ? <DataAnalysisClient /> : <div className="flex items-center justify-center h-40"><Loader2 className="h-6 w-6 animate-spin mr-2" /> <span>Loading analysis tool...</span></div>}
-                </CardContent>
-             </Card>
-        </TabsContent>
-      </Tabs>
+                {showPeriodSelectors && <FormField
+                    control={form.control}
+                    name="year"
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Year</FormLabel>
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <FormControl><SelectTrigger><SelectValue placeholder="Select year" /></SelectTrigger></FormControl>
+                                <SelectContent>
+                                    {years.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />}
+            </div>
+            <div className="flex justify-between items-center pt-4">
+                <Button type="submit" disabled={isLoading}>
+                    {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Generating...</> : "Generate Report"}
+                </Button>
+                <div className="flex gap-2">
+                    <Button variant="outline" disabled={!isGenerated} onClick={() => handleExport('pdf')}>
+                        <Download className="mr-2 h-4 w-4" />
+                        Export PDF
+                    </Button>
+                    <Button variant="outline" disabled={!isGenerated} onClick={() => handleExport('csv')}>
+                        <Download className="mr-2 h-4 w-4" />
+                        Export CSV
+                    </Button>
+                </div>
+            </div>
+            </form>
+          </Form>
+        </CardContent>
+      </Card>
       
       {isGenerated && reportData && (
           <ReportPreview reportData={reportData} />

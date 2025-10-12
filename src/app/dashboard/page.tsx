@@ -1,4 +1,3 @@
-
 'use client';
 import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -58,8 +57,7 @@ export default function DashboardPage() {
   }, [firestore, profile?.role, isProfileLoading]);
 
   const { data: users, isLoading: isLoadingUsers } = useCollection<UserProfile>(usersQuery);
-  
-  // Queries
+
   const incomeQuery = useMemoFirebase(() => {
     if (!firestore || !selectedBranchId) return null;
     return collection(firestore, 'branches', selectedBranchId, 'income');
@@ -100,8 +98,11 @@ export default function DashboardPage() {
   useEffect(() => {
     if (profile?.role === 'branch' && profile.branchId) {
         setSelectedBranchId(profile.branchId);
+    } else if (profile?.role === 'admin' && !selectedBranchId && branchOptions.length > 0) {
+      // Auto-select the first branch for admin if none is selected
+      setSelectedBranchId(branchOptions[0].id);
     }
-  }, [profile]);
+  }, [profile, branchOptions, selectedBranchId]);
   
   const totalIncome = useMemo(() => 
     incomeRecords?.reduce((sum, record) => sum + record.firstOffering + record.secondOffering + record.childrenOffering + record.tithes + record.covenantOffering + record.thanksgivingOffering + record.specialDonations, 0) ?? 0,
@@ -173,7 +174,7 @@ export default function DashboardPage() {
       )}
 
       
-      {selectedBranchId && (
+      {selectedBranchId ? (
           isLoadingData ? (
              <div className="flex justify-center items-center h-40">
                 <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
@@ -272,6 +273,10 @@ export default function DashboardPage() {
                 </div>
              </div>
           )
+      ) : profile?.role === 'admin' && (
+        <div className="flex justify-center items-center h-40">
+          <p className="text-muted-foreground">Please select a branch to view its data.</p>
+        </div>
       )}
 
 

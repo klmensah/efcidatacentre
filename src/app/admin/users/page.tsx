@@ -126,7 +126,7 @@ export default function UserManagementPage() {
               <TableBody>
                 {users && users.length > 0 ? (
                   users.map((user) => (
-                    <TableRow key={user.uid}>
+                    <TableRow key={(user as any).id}>
                       <TableCell className="flex items-center gap-3">
                         <Avatar>
                           <AvatarImage src={user.photoURL ?? undefined} alt={user.displayName ?? ''} />

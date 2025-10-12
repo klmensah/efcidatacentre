@@ -239,7 +239,7 @@ export default function ContributionsPage() {
                           <FormItem><FormLabel>Total Income</FormLabel><FormControl><Input type="number" {...field} readOnly /></FormControl><FormMessage /></FormItem>
                       )} />
                       <FormField control={form.control} name="contributionAmount" render={({ field }) => (
-                          <FormItem><FormLabel>20% of Total Income</FormLabel><FormControl><Input type="number" {...field} readOnly /></FormControl><FormMessage /></FormItem>
+                          <FormItem><FormLabel>20% of Total Income</FormLabel><FormControl><Input type="number" {...field} readOnly className="font-bold bg-red-100 dark:bg-red-900/50 text-red-800 dark:text-red-300" /></FormControl><FormMessage /></FormItem>
                       )} />
                       <div />
                       <FormField control={form.control} name="depositedBy" render={({ field }) => (

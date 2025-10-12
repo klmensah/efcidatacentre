@@ -96,7 +96,7 @@ export default function DashboardPage() {
 
   const { data: incomeRecords, isLoading: isLoadingIncome } = useCollection<IncomeRecord>(incomeQuery);
   const { data: expenditureRecords, isLoading: isLoadingExpenditures } = useCollection<Expenditure>(expenditureQuery);
-  const { data: titherRecords, isLoading: isLoadingTithers } = useCollection<Tither>(titherRecords);
+  const { data: titherRecords, isLoading: isLoadingTithers } = useCollection<Tither>(tithersQuery);
   const { data: serviceRecords, isLoading: isLoadingServices } = useCollection<ServiceData>(servicesQuery);
 
   const totalIncome = useMemo(() => 

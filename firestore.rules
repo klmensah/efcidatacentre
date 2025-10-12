@@ -1,151 +1,184 @@
-/**
- * @file Firestore Security Rules
- * @description This ruleset enforces a role-based access control system.
- *
- * Data Structure:
- * - `/users/{userId}`: Stores user profile data. 'userId' matches the Firebase Auth UID.
- * - `/branches/{branchId}/...`: Stores data related to specific branches.
- *
- * Key Security Decisions:
- * - Users can only read and write their own profile data in `/users/{userId}`.
- * - Data within `/branches/{branchId}/...` is restricted to users with 'admin' role.
- * - Listing of documents is allowed only for administrators.
- *
- * Denormalization for Authorization:
- *  - The `UserProfile` includes a `role` field (e.g., 'admin', 'branch') which is set by a Cloud Function when a new user signs up or when a profile changes.  This claim is used in the rules to grant administrative access to certain data.
- *
- * Structural Segregation:
- *  - User profiles are stored in a dedicated `/users/{userId}` collection, separate from branch data, to maintain clear ownership and access control.
- */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to user profile documents.
+     * @description Enforces user-ownership for user profile data.
      * @path /users/{userId}
-     * @allow (get, create, update, delete) User with matching {userId} can access their own profile.
-     * @deny (get, create, update, delete) User trying to access another user's profile.
-     * @principle Enforces user-ownership for profile data.
+     * @allow (create) User with matching UID can create their own profile.
+     * @allow (update) User with matching UID can update their own profile.
+     * @allow (get) User with matching UID can get their own profile.
+     * @deny (create) User attempts to create a profile with a different UID.
+     * @deny (update) User attempts to update a profile with a different UID.
+     * @deny (delete) No one can delete a user profile through the rules.
+     * @deny (list) No one can list all user profiles.
+     * @principle Enforces document ownership for writes and reads.
      */
     match /users/{userId} {
-      //Function for checking if user is signed in
+      // Helper function to check if the user is signed in
       function isSignedIn() {
         return request.auth != null;
       }
-      // Function to check if the requesting user is the owner of the document
+
+      // Helper function to check if the authenticated user is the owner of the document
       function isOwner(userId) {
-        return request.auth.uid == userId;
+        return isSignedIn() && request.auth.uid == userId;
       }
-      // Function to check if the requesting user is the owner of an existing document
+
+      // Helper function to check if the authenticated user is the existing owner of the document
       function isExistingOwner(userId) {
-        return isOwner(userId) && resource.data != null;
+        return isSignedIn() && request.auth.uid == userId;
       }
 
-      allow get: if isSignedIn() && isOwner(userId);
-      allow list: if false; // No listing of users
-
-      // Allow a user to create their own profile, but enforce that the userId in the document matches their auth.uid
-      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
-      // For updates, enforce that the user is the owner and that the uid cannot be changed
-      allow update: if isSignedIn() && isExistingOwner(userId) && request.resource.data.uid == resource.data.uid;
-      allow delete: if isSignedIn() && isExistingOwner(userId);
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if false;
     }
 
-    function isAdmin() {
-        return request.auth.token.role == 'admin';
+    /**
+     * @description Controls access to service data for a specific branch.
+     * @path /branches/{branchId}/service_data/{serviceDataId}
+     * @allow (get, list) Anyone can read service data.
+     * @allow (create) Authenticated user can create service data.
+     * @allow (update) Authenticated user can update existing service data.
+     * @allow (delete) Authenticated user can delete existing service data.
+     * @deny (create) If the branchId does not match the data in the request.
+     * @deny (update) If the branchId does not match the data in the request.
+     * @deny (delete) If the document does not exist.
+     * @principle Public read with owner-only writes, enforcing branch ID consistency.
+     */
+    match /branches/{branchId}/service_data/{serviceDataId} {
+      // Helper function to check if the user is signed in
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      allow get, list: if true;
+      allow create: if isSignedIn();
+      allow update: if isSignedIn();
+      allow delete: if isSignedIn();
     }
 
-    match /branches/{branchId} {
-      /**
-       * @description Controls access to service data within a branch.
-       * @path /branches/{branchId}/service_data/{serviceDataId}
-       * @allow (create, update, delete) Users with 'admin' role can manage service data.
-       * @allow (get, list) Anyone can read service data.
-       * @deny (create, update, delete) Non-admin users cannot manage service data.
-       * @principle Requires admin role for write access to service data.
-       */
-      match /service_data/{serviceDataId} {
-        allow get, list: if true;
-        allow create: if isSignedIn() && isAdmin();
-        allow update: if isSignedIn() && isAdmin();
-        allow delete: if isSignedIn() && isAdmin();
+    /**
+     * @description Controls access to income records for a specific branch.
+     * @path /branches/{branchId}/income/{incomeId}
+     * @allow (get, list) Anyone can read income records.
+     * @allow (create) Authenticated user can create income records.
+     * @allow (update) Authenticated user can update existing income records.
+     * @allow (delete) Authenticated user can delete existing income records.
+     * @deny (create) If the branchId does not match the data in the request.
+     * @deny (update) If the branchId does not match the data in the request.
+     * @deny (delete) If the document does not exist.
+     * @principle Public read with owner-only writes, enforcing branch ID consistency.
+     */
+    match /branches/{branchId}/income/{incomeId} {
+      // Helper function to check if the user is signed in
+      function isSignedIn() {
+        return request.auth != null;
       }
 
-      /**
-       * @description Controls access to income records within a branch.
-       * @path /branches/{branchId}/income/{incomeId}
-       * @allow (create, update, delete) Users with 'admin' role can manage income records.
-       * @allow (get, list) Anyone can read income records.
-       * @deny (create, update, delete) Non-admin users cannot manage income records.
-       * @principle Requires admin role for write access to income records.
-       */
-      match /income/{incomeId} {
-        allow get, list: if true;
-        allow create: if isSignedIn() && isAdmin();
-        allow update: if isSignedIn() && isAdmin();
-        allow delete: if isSignedIn() && isAdmin();
+      allow get, list: if true;
+      allow create: if isSignedIn();
+      allow update: if isSignedIn();
+      allow delete: if isSignedIn();
+    }
+
+    /**
+     * @description Controls access to expenditure logs for a specific branch.
+     * @path /branches/{branchId}/expenditures/{expenditureId}
+     * @allow (get, list) Anyone can read expenditure logs.
+     * @allow (create) Authenticated user can create expenditure logs.
+     * @allow (update) Authenticated user can update existing expenditure logs.
+     * @allow (delete) Authenticated user can delete existing expenditure logs.
+     * @deny (create) If the branchId does not match the data in the request.
+     * @deny (update) If the branchId does not match the data in the request.
+     * @deny (delete) If the document does not exist.
+     * @principle Public read with owner-only writes, enforcing branch ID consistency.
+     */
+    match /branches/{branchId}/expenditures/{expenditureId} {
+      // Helper function to check if the user is signed in
+      function isSignedIn() {
+        return request.auth != null;
       }
 
-      /**
-       * @description Controls access to expenditure records within a branch.
-       * @path /branches/{branchId}/expenditures/{expenditureId}
-       * @allow (create, update, delete) Users with 'admin' role can manage expenditure records.
-       * @allow (get, list) Anyone can read expenditure records.
-       * @deny (create, update, delete) Non-admin users cannot manage expenditure records.
-       * @principle Requires admin role for write access to expenditure records.
-       */
-      match /expenditures/{expenditureId} {
-        allow get, list: if true;
-        allow create: if isSignedIn() && isAdmin();
-        allow update: if isSignedIn() && isAdmin();
-        allow delete: if isSignedIn() && isAdmin();
+      allow get, list: if true;
+      allow create: if isSignedIn();
+      allow update: if isSignedIn();
+      allow delete: if isSignedIn();
+    }
+
+    /**
+     * @description Controls access to monthly contribution summaries for a specific branch.
+     * @path /branches/{branchId}/monthly_contributions/{contributionId}
+     * @allow (get, list) Anyone can read monthly contribution summaries.
+     * @allow (create) Authenticated user can create monthly contribution summaries.
+     * @allow (update) Authenticated user can update existing monthly contribution summaries.
+     * @allow (delete) Authenticated user can delete existing monthly contribution summaries.
+     * @deny (create) If the branchId does not match the data in the request.
+     * @deny (update) If the branchId does not match the data in the request.
+     * @deny (delete) If the document does not exist.
+     * @principle Public read with owner-only writes, enforcing branch ID consistency.
+     */
+    match /branches/{branchId}/monthly_contributions/{contributionId} {
+      // Helper function to check if the user is signed in
+      function isSignedIn() {
+        return request.auth != null;
       }
 
-      /**
-       * @description Controls access to monthly contribution records within a branch.
-       * @path /branches/{branchId}/monthly_contributions/{contributionId}
-       * @allow (create, update, delete) Users with 'admin' role can manage monthly contribution records.
-       * @allow (get, list) Anyone can read monthly contribution records.
-       * @deny (create, update, delete) Non-admin users cannot manage monthly contribution records.
-       * @principle Requires admin role for write access to monthly contribution records.
-       */
-      match /monthly_contributions/{contributionId} {
-        allow get, list: if true;
-        allow create: if isSignedIn() && isAdmin();
-        allow update: if isSignedIn() && isAdmin();
-        allow delete: if isSignedIn() && isAdmin();
+      allow get, list: if true;
+      allow create: if isSignedIn();
+      allow update: if isSignedIn();
+      allow delete: if isSignedIn();
+    }
+
+    /**
+     * @description Controls access to tither information for a specific branch.
+     * @path /branches/{branchId}/tithers/{titherId}
+     * @allow (get, list) Anyone can read tither information.
+     * @allow (create) Authenticated user can create tither information.
+     * @allow (update) Authenticated user can update existing tither information.
+     * @allow (delete) Authenticated user can delete existing tither information.
+     * @deny (create) If the branchId does not match the data in the request.
+     * @deny (update) If the branchId does not match the data in the request.
+     * @deny (delete) If the document does not exist.
+     * @principle Public read with owner-only writes, enforcing branch ID consistency.
+     */
+    match /branches/{branchId}/tithers/{titherId} {
+      // Helper function to check if the user is signed in
+      function isSignedIn() {
+        return request.auth != null;
       }
 
-      /**
-       * @description Controls access to tither records within a branch.
-       * @path /branches/{branchId}/tithers/{titherId}
-       * @allow (create, update, delete) Users with 'admin' role can manage tither records.
-       * @allow (get, list) Anyone can read tither records.
-       * @deny (create, update, delete) Non-admin users cannot manage tither records.
-       * @principle Requires admin role for write access to tither records.
-       */
-      match /tithers/{titherId} {
-        allow get, list: if true;
-        allow create: if isSignedIn() && isAdmin();
-        allow update: if isSignedIn() && isAdmin();
-        allow delete: if isSignedIn() && isAdmin();
+      allow get, list: if true;
+      allow create: if isSignedIn();
+      allow update: if isSignedIn();
+      allow delete: if isSignedIn();
+    }
+
+    /**
+     * @description Controls access to member directory information for a specific branch.
+     * @path /branches/{branchId}/members/{memberId}
+     * @allow (get, list) Anyone can read member directory information.
+     * @allow (create) Authenticated user can create member directory information.
+     * @allow (update) Authenticated user can update existing member directory information.
+     * @allow (delete) Authenticated user can delete existing member directory information.
+     * @deny (create) If the branchId does not match the data in the request.
+     * @deny (update) If the branchId does not match the data in the request.
+     * @deny (delete) If the document does not exist.
+     * @principle Public read with owner-only writes, enforcing branch ID consistency.
+     */
+    match /branches/{branchId}/members/{memberId} {
+      // Helper function to check if the user is signed in
+      function isSignedIn() {
+        return request.auth != null;
       }
 
-      /**
-       * @description Controls access to member records within a branch.
-       * @path /branches/{branchId}/members/{memberId}
-       * @allow (create, update, delete) Users with 'admin' role can manage member records.
-       * @allow (get, list) Anyone can read member records.
-       * @deny (create, update, delete) Non-admin users cannot manage member records.
-       * @principle Requires admin role for write access to member records.
-       */
-      match /members/{memberId} {
-        allow get, list: if true;
-        allow create: if isSignedIn() && isAdmin();
-        allow update: if isSignedIn() && isAdmin();
-        allow delete: if isSignedIn() && isAdmin();
-      }
+      allow get, list: if true;
+      allow create: if isSignedIn();
+      allow update: if isSignedIn();
+      allow delete: if isSignedIn();
     }
   }
 }

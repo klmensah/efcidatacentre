@@ -14,12 +14,13 @@ import {
   SidebarMenuButton
 } from '@/components/ui/sidebar';
 import { Nav } from './nav';
-import { Church, Briefcase, Shield, Home, LogOut } from 'lucide-react';
+import { Briefcase, Shield, Home, LogOut } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { Label } from '@/components/ui/label';
 import { useAuth, useUser } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import { Button } from './ui/button';
+import Image from 'next/image';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setSidebarOpen] = React.useState(true);
@@ -48,7 +49,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <SidebarHeader>
           <div className="flex items-center gap-2">
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <Church className="h-5 w-5" />
+              <Image src="/logo.png" width={20} height={20} alt="EFCI Logo" />
             </div>
             <span className="font-headline text-lg font-bold text-primary">EFCI Data</span>
           </div>
@@ -86,7 +87,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <SidebarTrigger />
           <div className="flex items-center gap-2">
              <div className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <Church className="h-4 w-4" />
+                <Image src="/logo.png" width={16} height={16} alt="EFCI Logo" />
             </div>
             <span className="font-headline text-base font-bold text-primary">EFCI Data</span>
           </div>

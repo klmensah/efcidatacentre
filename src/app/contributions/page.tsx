@@ -212,20 +212,6 @@ export default function ContributionsPage() {
                                               mode="single"
                                               selected={field.value}
                                               onSelect={field.onChange}
-                                              onMonthChange={field.onChange}
-                                              captionLayout="dropdown-buttons"
-                                              fromYear={2020}
-                                              toYear={new Date().getFullYear()}
-                                              disabled={(date) => date > new Date()}
-                                              classNames={{
-                                                day: "hidden",
-                                                thead: "hidden",
-                                                caption_label: "w-full",
-                                                month: "w-full",
-                                                months: "w-full",
-                                                caption_dropdowns: "w-full flex justify-center gap-2",
-                                                vhidden: "hidden"
-                                              }}
                                           />
                                       </PopoverContent>
                                   </Popover>
@@ -272,7 +258,6 @@ export default function ContributionsPage() {
                                       selected={field.value}
                                       onSelect={field.onChange}
                                       disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
-                                      captionLayout="dropdown-buttons" fromYear={new Date().getFullYear() - 10} toYear={new Date().getFullYear()}
                                       initialFocus
                                   />
                                   </PopoverContent>
@@ -348,3 +333,5 @@ export default function ContributionsPage() {
     </div>
   );
 }
+
+    

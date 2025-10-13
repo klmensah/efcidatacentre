@@ -439,6 +439,7 @@ export default function IncomePage() {
                                           <Table>
                                               <TableHeader>
                                                   <TableRow>
+                                                      <TableHead>Membership ID</TableHead>
                                                       <TableHead>Tither Name</TableHead>
                                                       <TableHead className="text-right">Amount</TableHead>
                                                   </TableRow>
@@ -446,6 +447,7 @@ export default function IncomePage() {
                                               <TableBody>
                                                   {loadedTithers.map((tither) => (
                                                       <TableRow key={tither.id}>
+                                                          <TableCell>{tither.membershipId}</TableCell>
                                                           <TableCell className="font-medium">{tither.memberName}</TableCell>
                                                           <TableCell className="text-right">GH₵{tither.amount.toFixed(2)}</TableCell>
                                                       </TableRow>

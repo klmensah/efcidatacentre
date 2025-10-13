@@ -281,7 +281,7 @@ export default function DashboardPage() {
                                 <BarChart data={incomeChartData}>
                                     <CartesianGrid vertical={false} />
                                     <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} fontSize={12} />
-                                    <YAxis tickFormatter={(val) => `GHS ${val/1000}k`} width={80} />
+                                    <YAxis tickFormatter={(val) => `GHS${(val/1000).toLocaleString()}k`} width={80} />
                                     <Tooltip content={<ChartTooltipContent />} />
                                     <Bar dataKey="value" fill="hsl(var(--chart-1))" radius={4} />
                                 </BarChart>
@@ -346,6 +346,8 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
 
     
 

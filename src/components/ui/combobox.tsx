@@ -40,7 +40,7 @@ export function Combobox({
   const [open, setOpen] = React.useState(false)
   const [searchValue, setSearchValue] = React.useState("")
 
-  const selectedOption = options.find((option) => option.value === value)
+  const selectedOption = options.find((option) => option.value === value || option.label === value)
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -70,7 +70,7 @@ export function Combobox({
                 .map((option) => (
                 <CommandItem
                   key={option.value}
-                  value={option.value}
+                  value={option.label}
                   onSelect={(currentValue) => {
                     onChange(currentValue)
                     setSearchValue("")
@@ -80,7 +80,7 @@ export function Combobox({
                   <Check
                     className={cn(
                       "mr-2 h-4 w-4",
-                      value === option.value ? "opacity-100" : "opacity-0"
+                      (value === option.value || value === option.label) ? "opacity-100" : "opacity-0"
                     )}
                   />
                   {option.label}
@@ -93,5 +93,3 @@ export function Combobox({
     </Popover>
   )
 }
-
-    

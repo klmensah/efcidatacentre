@@ -38,7 +38,6 @@ export function Combobox({
   emptyPlaceholder = "No results found.",
 }: ComboboxProps) {
   const [open, setOpen] = React.useState(false)
-  const [searchValue, setSearchValue] = React.useState("")
 
   const selectedOption = options.find((option) => option.value === value)
 
@@ -59,21 +58,16 @@ export function Combobox({
         <Command>
           <CommandInput 
             placeholder={searchPlaceholder}
-            value={searchValue}
-            onValueChange={setSearchValue}
           />
           <CommandList>
             <CommandEmpty>{emptyPlaceholder}</CommandEmpty>
             <CommandGroup>
-              {options
-                .filter(option => option.label.toLowerCase().includes(searchValue.toLowerCase()))
-                .map((option) => (
+              {options.map((option) => (
                 <CommandItem
                   key={option.value}
                   value={option.value}
                   onSelect={(currentValue) => {
                     onChange(currentValue === value ? "" : currentValue)
-                    setSearchValue("")
                     setOpen(false)
                   }}
                 >

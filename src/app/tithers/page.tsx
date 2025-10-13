@@ -199,22 +199,23 @@ export default function TithersPage() {
                                   </FormItem>
                               )}
                               />
-                          <FormField
+                           <FormField
                               control={form.control}
-                              name="memberName"
+                              name="membershipId"
                               render={({ field }) => (
                                   <FormItem className="flex flex-col">
                                       <FormLabel>Tither</FormLabel>
-                                      <Combobox
+                                       <Combobox
                                           options={memberOptions}
-                                          value={form.getValues('membershipId')}
+                                          value={field.value}
                                           onChange={(value) => {
                                             const selectedMember = memberOptions.find(opt => opt.value === value);
                                             form.setValue('memberName', selectedMember?.name || '');
                                             form.setValue('membershipId', selectedMember?.value || '');
+                                            form.trigger(['memberName', 'membershipId']);
                                           }}
                                           placeholder="Select member..."
-                                          searchPlaceholder="Search member by ID or name..."
+                                          searchPlaceholder="Search members..."
                                           emptyPlaceholder="No member found."
                                       />
                                       <FormMessage />
@@ -223,10 +224,10 @@ export default function TithersPage() {
                           />
                           <FormField
                               control={form.control}
-                              name="membershipId"
+                              name="memberName"
                               render={({ field }) => (
                                   <FormItem>
-                                      <FormLabel>Membership ID</FormLabel>
+                                      <FormLabel>Tither Name</FormLabel>
                                       <FormControl>
                                           <Input {...field} readOnly placeholder="Auto-populated" />
                                       </FormControl>

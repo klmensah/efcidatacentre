@@ -51,7 +51,6 @@ export default function DashboardPage() {
   const firestore = useFirestore();
 
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
-  const [isInitialLoad, setIsInitialLoad] = useState(true);
 
   const currentYear = getYear(new Date());
   const yearStartDate = new Date(currentYear, 0, 1);
@@ -65,14 +64,14 @@ export default function DashboardPage() {
   const { data: users, isLoading: isLoadingUsers } = useCollection<UserProfile>(usersQuery);
   
   const branchOptions = useMemo(() => {
-    if (!users) return [];
+    if (isProfileLoading || !users) return [];
     const branches = users
         .map(user => ({ name: user.branchName, id: user.branchId }))
         .filter((branch): branch is {name: string, id: string} => !!branch.name && !!branch.id && branch.id !== 'admin');
     
     const uniqueBranches = Array.from(new Map(branches.map(item => [item.id, item])).values());
     return uniqueBranches;
-  }, [users]);
+  }, [users, isProfileLoading]);
   
   useEffect(() => {
     if (profile?.role === 'branch' && profile.branchId) {
@@ -81,10 +80,10 @@ export default function DashboardPage() {
   }, [profile]);
 
   useEffect(() => {
-    if (profile?.role === 'admin' && branchOptions.length > 0 && !selectedBranchId) {
+    if (profile?.role === 'admin' && branchOptions.length > 0) {
       setSelectedBranchId(branchOptions[0].id);
     }
-  }, [branchOptions, profile?.role, selectedBranchId]);
+  }, [branchOptions, profile?.role]);
 
   const incomeQuery = useMemoFirebase(() => {
     if (!firestore || !selectedBranchId) return null;
@@ -298,7 +297,7 @@ export default function DashboardPage() {
                                 <BarChart data={expenditureChartData}>
                                     <CartesianGrid vertical={false} />
                                     <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} fontSize={12} />
-                                    <YAxis tickFormatter={(val) => `GHS ${val/1000}k`} width={80} />
+                                    <YAxis tickFormatter={(val) => `GHS${(val/1000).toLocaleString()}k`} width={80} />
                                     <Tooltip content={<ChartTooltipContent />} />
                                     <Bar dataKey="value" fill="hsl(var(--destructive))" radius={4} />
                                 </BarChart>

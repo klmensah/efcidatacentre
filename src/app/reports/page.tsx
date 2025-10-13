@@ -155,11 +155,11 @@ export default function ReportsPage() {
         return;
     }
     
-    const title = `${reportType.replace(/_/g, ' ')} Report - ${reportData.period}`;
-    const filename = `${reportType}_${new Date().toISOString().split('T')[0]}`;
+    const title = `${reportData.reportType.replace(/_/g, ' ')} Report - ${reportData.period}`;
+    const filename = `${reportData.reportType}_${new Date().toISOString().split('T')[0]}`;
 
     if (format === 'csv') {
-        downloadAsCSV(reportData.data, filename);
+        downloadAsCSV(reportData, filename);
         toast({ title: "Exported as CSV", description: "Your report has been downloaded."});
     } else {
         downloadAsPDF(title, reportData, filename);

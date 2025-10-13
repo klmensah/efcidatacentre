@@ -31,11 +31,18 @@ const getHeadersAndBody = (reportType: string, data: any[]) => {
             ]);
             break;
         case 'income_summary':
-            headers = ['Date', 'Branch', 'Type', 'Total Income'];
+            headers = ['Date', 'Branch', 'Type', '1st Off.', '2nd Off.', 'Children', 'Tithes', 'Covenant', 'Thanks.', 'Special', 'Total'];
             body = data.map(row => [
                 format((row.serviceDate as Timestamp).toDate(), 'PP'),
                 row.branchName,
                 row.serviceType.replace(/_/g, ' '),
+                row.firstOffering.toFixed(2),
+                row.secondOffering.toFixed(2),
+                row.childrenOffering.toFixed(2),
+                row.tithes.toFixed(2),
+                row.covenantOffering.toFixed(2),
+                row.thanksgivingOffering.toFixed(2),
+                row.specialDonations.toFixed(2),
                 `GH₵${getTotalIncome(row).toFixed(2)}`,
             ]);
             break;
@@ -89,7 +96,7 @@ const getHeadersAndBody = (reportType: string, data: any[]) => {
 
 export const downloadAsPDF = (title: string, reportData: ReportData, filename: string) => {
     const { reportType, period, data, summary } = reportData;
-    const doc = new jsPDF();
+    const doc = new jsPDF({ orientation: reportType === 'income_summary' ? 'landscape' : 'portrait' });
 
     doc.setFontSize(18);
     doc.text(title, 14, 22);
@@ -125,8 +132,9 @@ export const downloadAsPDF = (title: string, reportData: ReportData, filename: s
         let footers = [];
 
         if (summary) {
-             if (summary.totalIncome !== undefined) {
-                footers.push(['Total', '', '', `GH₵${summary.totalIncome.toFixed(2)}`]);
+             if (reportType === 'income_summary' && summary.totalIncome !== undefined) {
+                const emptyCells = Array(headers.length - 2).fill('');
+                footers.push(['Total', ...emptyCells, `GH₵${summary.totalIncome.toFixed(2)}`]);
             } else if (summary.totalExpenditure !== undefined) {
                 footers.push(['Total', '', '', '', `GH₵${summary.totalExpenditure.toFixed(2)}`]);
             } else if (summary.totalContributions !== undefined) {
@@ -144,7 +152,7 @@ export const downloadAsPDF = (title: string, reportData: ReportData, filename: s
             body: finalBody,
             theme: 'striped',
             headStyles: { fillColor: [38, 38, 38] },
-            styles: { font: 'helvetica', fontSize: 10 },
+            styles: { font: 'helvetica', fontSize: reportType === 'income_summary' ? 8 : 10 },
             didDrawCell: (data: any) => {
                  if (footers.length > 0 && data.row.index >= body.length) {
                     doc.setFont(doc.getFont().fontName, 'bold');

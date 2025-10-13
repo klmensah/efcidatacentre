@@ -90,8 +90,8 @@ export default function LoginPage() {
     <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
-            <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <Image src="/logo.png" width={28} height={28} alt="EFCI Logo" />
+            <div className="mx-auto mb-4">
+              <Image src="/logo.png" width={48} height={48} alt="EFCI Logo" className="rounded-full" />
             </div>
           <CardTitle className="text-2xl font-headline">EFCI Data Centre</CardTitle>
           <CardDescription>Sign in or create an account</CardDescription>

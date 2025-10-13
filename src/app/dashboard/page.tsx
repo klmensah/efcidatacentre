@@ -9,7 +9,7 @@ import { collection, query, collectionGroup, where, Timestamp } from 'firebase/f
 import { type UserProfile } from '@/firebase/auth/use-user';
 import { IncomeRecord, Expenditure, Tither, ServiceData, MonthlyContribution } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Line, LineChart } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Line, LineChart, PieChart, Pie } from 'recharts';
 import { ChartContainer, ChartTooltipContent } from '@/components/ui/chart';
 import { format, startOfMonth, getYear, getMonth } from 'date-fns';
 
@@ -81,11 +81,10 @@ export default function DashboardPage() {
   }, [profile]);
 
   useEffect(() => {
-    if (profile?.role === 'admin' && branchOptions.length > 0 && isInitialLoad) {
+    if (profile?.role === 'admin' && branchOptions.length > 0 && !selectedBranchId) {
       setSelectedBranchId(branchOptions[0].id);
-      setIsInitialLoad(false);
     }
-  }, [branchOptions, profile?.role, isInitialLoad]);
+  }, [branchOptions, profile?.role, selectedBranchId]);
 
   const incomeQuery = useMemoFirebase(() => {
     if (!firestore || !selectedBranchId) return null;
@@ -312,13 +311,10 @@ export default function DashboardPage() {
                         </CardHeader>
                         <CardContent>
                             <ChartContainer config={chartConfig} className="min-h-[200px] w-full">
-                                <BarChart data={tithersChartData}>
-                                    <CartesianGrid vertical={false} />
-                                    <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} fontSize={12} />
-                                    <YAxis tickFormatter={(val) => `GH₵${val/1000}k`} />
-                                    <Tooltip content={<ChartTooltipContent />} />
-                                    <Bar dataKey="value" fill="hsl(var(--chart-2))" radius={4} />
-                                </BarChart>
+                                <PieChart>
+                                    <Tooltip content={<ChartTooltipContent nameKey="month" />} />
+                                    <Pie data={tithersChartData} dataKey="value" nameKey="month" cx="50%" cy="50%" outerRadius={80} fill="hsl(var(--chart-2))" />
+                                </PieChart>
                             </ChartContainer>
                         </CardContent>
                     </Card>

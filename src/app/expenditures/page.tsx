@@ -314,7 +314,7 @@ export default function ExpendituresPage() {
                                     {profile?.role === 'admin' && <TableCell>{(record as any).branch}</TableCell>}
                                     <TableCell className="font-medium">{record.description}</TableCell>
                                     <TableCell className="capitalize">{record.expenditureType.replace(/_/g, " ")}</TableCell>
-                                    <TableCell className="text-right">GH₵{record.amount.toFixed(2)}</TableCell>
+                                    <TableCell className="text-right">GHS {record.amount.toFixed(2)}</TableCell>
                                     {profile?.role === 'branch' && (
                                       <TableCell className="text-right">
                                           <Button variant="ghost" size="icon" onClick={() => handleEdit(record)}>
@@ -332,5 +332,3 @@ export default function ExpendituresPage() {
     </div>
   );
 }
-
-    

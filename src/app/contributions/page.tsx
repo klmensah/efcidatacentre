@@ -108,7 +108,7 @@ export default function ContributionsPage() {
 
         toast({
             title: "Calculation Complete",
-            description: `Total income for ${format(selectedMonthYear, 'MMMM yyyy')} is GH₵${totalIncome.toFixed(2)}. Contribution is GH₵${contributionAmount.toFixed(2)}.`,
+            description: `Total income for ${format(selectedMonthYear, 'MMMM yyyy')} is GHS ${totalIncome.toFixed(2)}. Contribution is GHS ${contributionAmount.toFixed(2)}.`,
         });
     } catch(e) {
         const permissionError = new FirestorePermissionError({
@@ -319,7 +319,7 @@ export default function ContributionsPage() {
                                     <TableCell>{format((record.monthYear as Timestamp).toDate(), "MMMM yyyy")}</TableCell>
                                     {profile?.role === 'admin' && <TableCell>{(record as any).branch}</TableCell>}
                                     <TableCell className="font-medium">{record.depositedBy}</TableCell>
-                                    <TableCell className="text-right">GH₵{record.contributionAmount.toFixed(2)}</TableCell>
+                                    <TableCell className="text-right">GHS {record.contributionAmount.toFixed(2)}</TableCell>
                                     <TableCell>{format((record.depositDate as Timestamp).toDate(), "PPP")}</TableCell>
                                     {profile?.role === 'branch' && (
                                       <TableCell className="text-right">
@@ -339,5 +339,3 @@ export default function ContributionsPage() {
     </div>
   );
 }
-
-    

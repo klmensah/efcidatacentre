@@ -43,7 +43,7 @@ const getHeadersAndBody = (reportType: string, data: any[]) => {
                 row.covenantOffering.toFixed(2),
                 row.thanksgivingOffering.toFixed(2),
                 row.specialDonations.toFixed(2),
-                `GH₵${getTotalIncome(row).toFixed(2)}`,
+                `GHS ${getTotalIncome(row).toFixed(2)}`,
             ]);
             break;
         case 'expenditure_summary':
@@ -53,7 +53,7 @@ const getHeadersAndBody = (reportType: string, data: any[]) => {
                 row.branchName,
                 row.description,
                 row.expenditureType.replace(/_/g, ' '),
-                `GH₵${row.amount.toFixed(2)}`,
+                `GHS ${row.amount.toFixed(2)}`,
             ]);
             break;
         case 'monthly_contributions':
@@ -62,7 +62,7 @@ const getHeadersAndBody = (reportType: string, data: any[]) => {
                 format((row.monthYear as Timestamp).toDate(), 'MMM yyyy'),
                 row.branchName,
                 row.depositedBy,
-                `GH₵${row.contributionAmount.toFixed(2)}`,
+                `GHS ${row.contributionAmount.toFixed(2)}`,
             ]);
             break;
         case 'tithers':
@@ -71,7 +71,7 @@ const getHeadersAndBody = (reportType: string, data: any[]) => {
                 format((row.date as Timestamp).toDate(), 'PP'),
                 row.branchName,
                 row.membershipId,
-                `GH₵${row.amount.toFixed(2)}`,
+                `GHS ${row.amount.toFixed(2)}`,
             ]);
             break;
         case 'members':
@@ -108,9 +108,9 @@ export const downloadAsPDF = (title: string, reportData: ReportData, filename: s
 
     if (reportType === 'income_vs_expenditure') {
         const incomeVsData = [
-            ['Total Income', `GH₵${summary.totalIncome.toFixed(2)}`],
-            ['Total Expenditure', `GH₵${summary.totalExpenditure.toFixed(2)}`],
-            ['Net Balance', `GH₵${summary.net.toFixed(2)}`],
+            ['Total Income', `GHS ${summary.totalIncome.toFixed(2)}`],
+            ['Total Expenditure', `GHS ${summary.totalExpenditure.toFixed(2)}`],
+            ['Net Balance', `GHS ${summary.net.toFixed(2)}`],
         ];
         doc.autoTable({
             startY,
@@ -134,13 +134,13 @@ export const downloadAsPDF = (title: string, reportData: ReportData, filename: s
         if (summary) {
              if (reportType === 'income_summary' && summary.totalIncome !== undefined) {
                 const emptyCells = Array(headers.length - 2).fill('');
-                footers.push(['Total', ...emptyCells, `GH₵${summary.totalIncome.toFixed(2)}`]);
+                footers.push(['Total', ...emptyCells, `GHS ${summary.totalIncome.toFixed(2)}`]);
             } else if (reportType === 'expenditure_summary' && summary.totalExpenditure !== undefined) {
-                footers.push(['Total', '', '', '', `GH₵${summary.totalExpenditure.toFixed(2)}`]);
+                footers.push(['Total', '', '', '', `GHS ${summary.totalExpenditure.toFixed(2)}`]);
             } else if (reportType === 'monthly_contributions' && summary.totalContributions !== undefined) {
-                footers.push(['Total', '', '', `GH₵${summary.totalContributions.toFixed(2)}`]);
+                footers.push(['Total', '', '', `GHS ${summary.totalContributions.toFixed(2)}`]);
             } else if (reportType === 'tithers' && summary.totalTithers !== undefined) {
-                footers.push(['Total', '', '', `GH₵${summary.totalTithers.toFixed(2)}`]);
+                footers.push(['Total', '', '', `GHS ${summary.totalTithers.toFixed(2)}`]);
             }
         }
         

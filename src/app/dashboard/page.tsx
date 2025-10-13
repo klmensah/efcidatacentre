@@ -135,7 +135,7 @@ export default function DashboardPage() {
   const { data: incomeRecords, isLoading: isLoadingIncome } = useCollection<IncomeRecord>(incomeQuery);
   const { data: expenditureRecords, isLoading: isLoadingExpenditure } = useCollection<Expenditure>(expenditureQuery);
   const { data: titherRecords, isLoading: isLoadingTithers } = useCollection<Tither>(tithersQuery);
-  const { data: serviceRecords, isLoading: isLoadingServices } = useCollection<ServiceData>(servicesQuery);
+  const { data: serviceRecords, isLoading: isLoadingServices } = useCollection<ServiceData>(serviceRecordsQuery);
   const { data: contributionRecords, isLoading: isLoadingContributions } = useCollection<MonthlyContribution>(contributionsQuery);
 
   const totalIncome = useMemo(() => 
@@ -232,35 +232,35 @@ export default function DashboardPage() {
                 <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-6">
                     <StatCard 
                         title="Total Income"
-                        value={`GH₵${totalIncome.toFixed(2)}`}
+                        value={`GHS ${totalIncome.toFixed(2)}`}
                         icon={<DollarSign className="h-4 w-4 text-muted-foreground" />}
                         description={`YTD for ${currentYear}`}
                         valueClassName="text-green-600"
                     />
                     <StatCard 
                         title="Total Expenditure"
-                        value={`GH₵${totalExpenditure.toFixed(2)}`}
+                        value={`GHS ${totalExpenditure.toFixed(2)}`}
                         icon={<ArrowLeftRight className="h-4 w-4 text-muted-foreground" />}
                          description={`YTD for ${currentYear}`}
                         valueClassName="text-red-600"
                     />
                     <StatCard 
                         title="Monthly Contributions"
-                        value={`GH₵${totalContributions.toFixed(2)}`}
+                        value={`GHS ${totalContributions.toFixed(2)}`}
                         icon={<Landmark className="h-4 w-4 text-muted-foreground" />}
                          description={`YTD for ${currentYear}`}
                         valueClassName="text-orange-600"
                     />
                      <StatCard 
                         title="Balance"
-                        value={`GH₵${balance.toFixed(2)}`}
+                        value={`GHS ${balance.toFixed(2)}`}
                         icon={<Banknote className="h-4 w-4 text-muted-foreground" />}
                          description={`YTD for ${currentYear}`}
                         valueClassName={balance >= 0 ? "text-blue-600" : "text-orange-600"}
                     />
                     <StatCard 
                         title="Peak Tithes"
-                        value={`GH₵${peakTithers.value.toFixed(2)}`}
+                        value={`GHS ${peakTithers.value.toFixed(2)}`}
                         icon={<HandCoins className="h-4 w-4 text-muted-foreground" />}
                         description={`In ${peakTithers.month}`}
                     />
@@ -282,7 +282,7 @@ export default function DashboardPage() {
                                 <BarChart data={incomeChartData}>
                                     <CartesianGrid vertical={false} />
                                     <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} fontSize={12} />
-                                    <YAxis tickFormatter={(val) => `GH₵${val/1000}k`} />
+                                    <YAxis tickFormatter={(val) => `GHS ${val/1000}k`} />
                                     <Tooltip content={<ChartTooltipContent />} />
                                     <Bar dataKey="value" fill="hsl(var(--chart-1))" radius={4} />
                                 </BarChart>
@@ -298,7 +298,7 @@ export default function DashboardPage() {
                                 <BarChart data={expenditureChartData}>
                                     <CartesianGrid vertical={false} />
                                     <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} fontSize={12} />
-                                    <YAxis tickFormatter={(val) => `GH₵${val/1000}k`} />
+                                    <YAxis tickFormatter={(val) => `GHS ${val/1000}k`} />
                                     <Tooltip content={<ChartTooltipContent />} />
                                     <Bar dataKey="value" fill="hsl(var(--destructive))" radius={4} />
                                 </BarChart>
@@ -347,5 +347,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    

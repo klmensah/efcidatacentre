@@ -1,3 +1,4 @@
+
 'use client';
 import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
@@ -207,11 +208,10 @@ export default function TithersPage() {
                                        <Combobox
                                           options={memberOptions}
                                           value={field.value}
-                                          onChange={(selectedValue) => { // `selectedValue` is the membershipId
+                                          onChange={(selectedValue) => {
                                             const selectedMember = memberOptions.find(opt => opt.value === selectedValue);
                                             form.setValue('memberName', selectedMember?.name || '');
                                             form.setValue('membershipId', selectedMember?.value || '');
-                                            form.trigger(['memberName', 'membershipId']);
                                           }}
                                           placeholder="Select member..."
                                           searchPlaceholder="Search members..."
@@ -297,7 +297,7 @@ export default function TithersPage() {
                                         {profile?.role === 'admin' && <TableCell>{(tither as any).branch}</TableCell>}
                                         <TableCell>{tither.membershipId}</TableCell>
                                         <TableCell className="font-medium">{tither.memberName}</TableCell>
-                                        <TableCell className="text-right">GH₵{tither.amount.toFixed(2)}</TableCell>
+                                        <TableCell className="text-right">GHS {tither.amount.toFixed(2)}</TableCell>
                                         {profile?.role === 'branch' && (
                                         <TableCell className="text-right">
                                             <Button variant="ghost" size="icon" onClick={() => handleEdit(tither)}>

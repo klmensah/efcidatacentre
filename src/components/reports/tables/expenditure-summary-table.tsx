@@ -23,14 +23,14 @@ const ExpenditureSummaryTable = ({ data, summary }: { data: Expenditure[], summa
             <TableCell>{(row as any).branchName || 'N/A'}</TableCell>
             <TableCell>{row.description}</TableCell>
             <TableCell className="capitalize">{row.expenditureType.replace(/_/g, ' ')}</TableCell>
-            <TableCell className="text-right">GH₵{row.amount.toFixed(2)}</TableCell>
+            <TableCell className="text-right">GHS {row.amount.toFixed(2)}</TableCell>
           </TableRow>
         ))}
       </TableBody>
       <TableFooter>
         <TableRow>
             <TableCell colSpan={4} className="text-right font-bold">Total</TableCell>
-            <TableCell className="text-right font-bold">GH₵{summary.totalExpenditure.toFixed(2)}</TableCell>
+            <TableCell className="text-right font-bold">GHS {summary.totalExpenditure.toFixed(2)}</TableCell>
         </TableRow>
       </TableFooter>
     </Table>

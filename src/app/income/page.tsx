@@ -143,7 +143,7 @@ export default function IncomePage() {
 
         toast({
         title: "Tithers Loaded",
-        description: `Total tithes of GH₵${totalTithes.toFixed(2)} loaded for ${format(serviceDate, "PPP")}.`,
+        description: `Total tithes of GHS ${totalTithes.toFixed(2)} loaded for ${format(serviceDate, "PPP")}.`,
         });
     } catch(e) {
         const permissionError = new FirestorePermissionError({
@@ -449,7 +449,7 @@ export default function IncomePage() {
                                                       <TableRow key={tither.id}>
                                                           <TableCell>{tither.membershipId}</TableCell>
                                                           <TableCell className="font-medium">{tither.memberName}</TableCell>
-                                                          <TableCell className="text-right">GH₵{tither.amount.toFixed(2)}</TableCell>
+                                                          <TableCell className="text-right">GHS {tither.amount.toFixed(2)}</TableCell>
                                                       </TableRow>
                                                   ))}
                                               </TableBody>
@@ -503,7 +503,7 @@ export default function IncomePage() {
                                     <TableCell>{format((record.serviceDate as Timestamp).toDate(), "PPP")}</TableCell>
                                     {profile?.role === 'admin' && <TableCell>{(record as any).branch}</TableCell>}
                                     <TableCell className="capitalize">{record.serviceType.replace(/_/g, " ")}</TableCell>
-                                    <TableCell className="text-right">GH₵{totalIncomeForRecord(record).toFixed(2)}</TableCell>
+                                    <TableCell className="text-right">GHS {totalIncomeForRecord(record).toFixed(2)}</TableCell>
                                     <TableCell className="capitalize">{record.paymentMethod.replace(/_/g, " ")}</TableCell>
                                     {profile?.role === 'branch' && (
                                       <TableCell className="text-right">
@@ -522,5 +522,3 @@ export default function IncomePage() {
     </div>
   );
 }
-
-    

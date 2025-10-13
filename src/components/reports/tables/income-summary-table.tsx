@@ -39,14 +39,14 @@ const IncomeSummaryTable = ({ data, summary }: { data: IncomeRecord[], summary: 
             <TableCell className="text-right">{row.covenantOffering.toFixed(2)}</TableCell>
             <TableCell className="text-right">{row.thanksgivingOffering.toFixed(2)}</TableCell>
             <TableCell className="text-right">{row.specialDonations.toFixed(2)}</TableCell>
-            <TableCell className="text-right font-bold">GH₵{getTotalIncome(row).toFixed(2)}</TableCell>
+            <TableCell className="text-right font-bold">GHS {getTotalIncome(row).toFixed(2)}</TableCell>
           </TableRow>
         ))}
       </TableBody>
        <TableFooter>
         <TableRow>
             <TableCell colSpan={10} className="text-right font-bold">Total</TableCell>
-            <TableCell className="text-right font-bold">GH₵{summary.totalIncome.toFixed(2)}</TableCell>
+            <TableCell className="text-right font-bold">GHS {summary.totalIncome.toFixed(2)}</TableCell>
         </TableRow>
       </TableFooter>
     </Table>

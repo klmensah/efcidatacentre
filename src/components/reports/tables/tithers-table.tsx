@@ -21,7 +21,7 @@ const TithersTable = ({ data, summary }: { data: Tither[], summary?: any }) => {
             <TableCell>{format((row.date as Timestamp).toDate(), 'PPP')}</TableCell>
             <TableCell>{(row as any).branchName || 'N/A'}</TableCell>
             <TableCell>{row.membershipId}</TableCell>
-            <TableCell className="text-right">GH₵{row.amount.toFixed(2)}</TableCell>
+            <TableCell className="text-right">GHS {row.amount.toFixed(2)}</TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -29,7 +29,7 @@ const TithersTable = ({ data, summary }: { data: Tither[], summary?: any }) => {
         <TableFooter>
             <TableRow>
                 <TableCell colSpan={3} className="text-right font-bold">Total</TableCell>
-                <TableCell className="text-right font-bold">GH₵{summary.totalTithers.toFixed(2)}</TableCell>
+                <TableCell className="text-right font-bold">GHS {summary.totalTithers.toFixed(2)}</TableCell>
             </TableRow>
         </TableFooter>
       )}

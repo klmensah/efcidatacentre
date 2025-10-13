@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { Download, Loader2 } from "lucide-react"
+import { Download, Loader2, Share2 } from "lucide-react"
 import { Button } from '@/components/ui/button';
 import {
   Form,
@@ -32,6 +32,7 @@ import ReportPreview from '@/components/reports/report-preview';
 import { downloadAsCSV } from '@/lib/csv';
 import { downloadAsPDF } from '@/lib/pdf';
 import { Input } from '@/components/ui/input';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 const FormSchema = z.object({
   reportType: z.enum(['service_data', 'income_summary', 'expenditure_summary', 'income_vs_expenditure', 'monthly_contributions', 'tithers', 'members']),
@@ -316,16 +317,24 @@ export default function ReportsPage() {
                 <Button type="submit" disabled={isLoading}>
                     {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Generating...</> : "Generate Report"}
                 </Button>
-                <div className="flex gap-2">
-                    <Button variant="outline" disabled={!isGenerated} onClick={() => handleExport('pdf')}>
-                        <Download className="mr-2 h-4 w-4" />
-                        Export PDF
-                    </Button>
-                    <Button variant="outline" disabled={!isGenerated} onClick={() => handleExport('csv')}>
-                        <Download className="mr-2 h-4 w-4" />
-                        Export CSV
-                    </Button>
-                </div>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" disabled={!isGenerated}>
+                            <Share2 className="mr-2 h-4 w-4" />
+                            Export
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => handleExport('pdf')}>
+                            <Download className="mr-2 h-4 w-4" />
+                            <span>Export as PDF</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleExport('csv')}>
+                             <Download className="mr-2 h-4 w-4" />
+                            <span>Export as CSV</span>
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
             </div>
             </form>
           </Form>
@@ -345,5 +354,3 @@ export default function ReportsPage() {
     </div>
   );
 }
-
-    

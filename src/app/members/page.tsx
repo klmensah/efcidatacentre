@@ -23,7 +23,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, addDoc, doc, updateDoc, Timestamp, query, collectionGroup } from 'firebase/firestore';
+import { collection, addDoc, doc, updateDoc, Timestamp, query, collectionGroup, orderBy } from 'firebase/firestore';
 import { Member } from '@/lib/types';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -72,10 +72,14 @@ export default function MembersPage() {
   const membersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     if (profile?.role === 'admin') {
-      return query(collectionGroup(firestore, 'members'));
+      // Admins see all members, but let's decide on a consistent sort order.
+      // Since there isn't a "createdAt" on members, let's sort by fullName for now.
+      // If a creation timestamp is added later, that would be better.
+      return query(collectionGroup(firestore, 'members'), orderBy('fullName', 'asc'));
     }
     if (!profile?.branchId) return null;
-    return collection(firestore, 'branches', profile.branchId, 'members');
+    // For branches, maybe sorting by membershipNumber is useful. Let's stick with fullName for consistency.
+    return query(collection(firestore, 'branches', profile.branchId, 'members'), orderBy('fullName', 'asc'));
   }, [firestore, profile?.branchId, profile?.role]);
 
   const { data: members, isLoading: isLoadingRecords } = useCollection<Member>(membersQuery);
@@ -84,8 +88,12 @@ export default function MembersPage() {
 
   const filteredMembers = useMemo(() => {
     if (!members) return [];
-    if (!searchTerm) return members;
-    return members.filter(member => 
+    
+    // Sort the members so the latest (by full name descending for now) appear first
+    const sorted = [...members].sort((a, b) => b.fullName.localeCompare(a.fullName));
+
+    if (!searchTerm) return sorted;
+    return sorted.filter(member => 
       member.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       member.membershipNumber.toLowerCase().includes(searchTerm.toLowerCase())
     );

@@ -31,7 +31,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, addDoc, doc, updateDoc, Timestamp, query, collectionGroup } from 'firebase/firestore';
+import { collection, addDoc, doc, updateDoc, Timestamp, query, collectionGroup, orderBy } from 'firebase/firestore';
 import { Expenditure } from '@/lib/types';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -73,10 +73,10 @@ export default function ExpendituresPage() {
   const expenditureRecordsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     if (profile?.role === 'admin') {
-        return query(collectionGroup(firestore, 'expenditures'));
+        return query(collectionGroup(firestore, 'expenditures'), orderBy('paymentDate', 'desc'));
     }
     if (!profile?.branchId) return null;
-    return collection(firestore, 'branches', profile.branchId, 'expenditures');
+    return query(collection(firestore, 'branches', profile.branchId, 'expenditures'), orderBy('paymentDate', 'desc'));
   }, [firestore, profile?.branchId, profile?.role]);
 
   const { data: expenditureRecords, isLoading: isLoadingRecords } = useCollection<Expenditure>(expenditureRecordsQuery);

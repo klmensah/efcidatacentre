@@ -23,7 +23,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, addDoc, doc, updateDoc, Timestamp, query, where, getDocs, collectionGroup } from 'firebase/firestore';
+import { collection, addDoc, doc, updateDoc, Timestamp, query, where, getDocs, collectionGroup, orderBy } from 'firebase/firestore';
 import { MonthlyContribution, IncomeRecord } from '@/lib/types';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -62,10 +62,10 @@ export default function ContributionsPage() {
   const contributionRecordsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     if (profile?.role === 'admin') {
-      return query(collectionGroup(firestore, 'monthly_contributions'));
+      return query(collectionGroup(firestore, 'monthly_contributions'), orderBy('monthYear', 'desc'));
     }
     if (!profile?.branchId) return null;
-    return collection(firestore, 'branches', profile.branchId, 'monthly_contributions');
+    return query(collection(firestore, 'branches', profile.branchId, 'monthly_contributions'), orderBy('monthYear', 'desc'));
   }, [firestore, profile?.branchId, profile?.role]);
 
   const { data: contributionRecords, isLoading: isLoadingRecords } = useCollection<MonthlyContribution>(contributionRecordsQuery);

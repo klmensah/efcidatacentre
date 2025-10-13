@@ -30,7 +30,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, addDoc, doc, updateDoc, Timestamp, query, where, getDocs, collectionGroup } from 'firebase/firestore';
+import { collection, addDoc, doc, updateDoc, Timestamp, query, where, getDocs, collectionGroup, orderBy } from 'firebase/firestore';
 import { Tither, IncomeRecord } from '@/lib/types';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -83,10 +83,10 @@ export default function IncomePage() {
   const incomeRecordsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     if (profile?.role === 'admin') {
-      return collectionGroup(firestore, 'income');
+      return query(collectionGroup(firestore, 'income'), orderBy('serviceDate', 'desc'));
     }
     if (!profile?.branchId) return null;
-    return collection(firestore, 'branches', profile.branchId, 'income');
+    return query(collection(firestore, 'branches', profile.branchId, 'income'), orderBy('serviceDate', 'desc'));
   }, [firestore, profile?.branchId, profile?.role]);
 
   const { data: incomeRecords, isLoading: isLoadingRecords } = useCollection<IncomeRecord>(incomeRecordsQuery);

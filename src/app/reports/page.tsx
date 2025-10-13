@@ -1,3 +1,4 @@
+
 'use client';
 import { useState, useMemo, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
@@ -94,7 +95,7 @@ export default function ReportsPage() {
     resolver: zodResolver(FormSchema),
     defaultValues: {
         year: currentYear.toString(),
-        branchId: profile?.role === 'admin' ? '' : profile?.branchId,
+        branchId: profile?.role === 'admin' ? undefined : profile?.branchId,
     }
   });
 
@@ -344,3 +345,5 @@ export default function ReportsPage() {
     </div>
   );
 }
+
+    

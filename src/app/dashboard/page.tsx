@@ -62,60 +62,7 @@ export default function DashboardPage() {
   }, [firestore, profile?.role, isProfileLoading]);
 
   const { data: users, isLoading: isLoadingUsers } = useCollection<UserProfile>(usersQuery);
-
-  const incomeQuery = useMemoFirebase(() => {
-    if (!firestore || !selectedBranchId) return null;
-    return query(
-      collection(firestore, 'branches', selectedBranchId, 'income'),
-      where('serviceDate', '>=', Timestamp.fromDate(yearStartDate)),
-      where('serviceDate', '<=', Timestamp.fromDate(yearEndDate))
-    );
-  }, [firestore, selectedBranchId, yearStartDate, yearEndDate]);
-
-  const expenditureQuery = useMemoFirebase(() => {
-    if (!firestore || !selectedBranchId) return null;
-    return query(
-      collection(firestore, 'branches', selectedBranchId, 'expenditures'),
-      where('paymentDate', '>=', Timestamp.fromDate(yearStartDate)),
-      where('paymentDate', '<=', Timestamp.fromDate(yearEndDate))
-    );
-  }, [firestore, selectedBranchId, yearStartDate, yearEndDate]);
   
-  const tithersQuery = useMemoFirebase(() => {
-    if (!firestore || !selectedBranchId) return null;
-    return query(
-      collection(firestore, 'branches', selectedBranchId, 'tithers'),
-      where('date', '>=', Timestamp.fromDate(yearStartDate)),
-      where('date', '<=', Timestamp.fromDate(yearEndDate))
-    );
-  }, [firestore, selectedBranchId, yearStartDate, yearEndDate]);
-
-  const servicesQuery = useMemoFirebase(() => {
-    if (!firestore || !selectedBranchId) return null;
-    return query(
-      collection(firestore, 'branches', selectedBranchId, 'service_data'),
-      where('serviceDate', '>=', Timestamp.fromDate(yearStartDate)),
-      where('serviceDate', '<=', Timestamp.fromDate(yearEndDate))
-    );
-  }, [firestore, selectedBranchId, yearStartDate, yearEndDate]);
-
-  const contributionsQuery = useMemoFirebase(() => {
-    if (!firestore || !selectedBranchId) return null;
-     return query(
-      collection(firestore, 'branches', selectedBranchId, 'monthly_contributions'),
-      where('depositDate', '>=', Timestamp.fromDate(yearStartDate)),
-      where('depositDate', '<=', Timestamp.fromDate(yearEndDate))
-    );
-  }, [firestore, selectedBranchId, yearStartDate, yearEndDate]);
-
-  // Data Hooks
-  const { data: incomeRecords, isLoading: isLoadingIncome } = useCollection<IncomeRecord>(incomeQuery);
-  const { data: expenditureRecords, isLoading: isLoadingExpenditure } = useCollection<Expenditure>(expenditureQuery);
-  const { data: titherRecords, isLoading: isLoadingTithers } = useCollection<Tither>(tithersQuery);
-  const { data: serviceRecords, isLoading: isLoadingServices } = useCollection<ServiceData>(servicesQuery);
-  const { data: contributionRecords, isLoading: isLoadingContributions } = useCollection<MonthlyContribution>(contributionsQuery);
-
-
   const branchOptions = useMemo(() => {
     if (!users) return [];
     const branches = users
@@ -129,12 +76,67 @@ export default function DashboardPage() {
   useEffect(() => {
     if (profile?.role === 'branch' && profile.branchId) {
         setSelectedBranchId(profile.branchId);
-    } else if (profile?.role === 'admin' && !selectedBranchId && branchOptions.length > 0) {
-      // Auto-select the first branch for admin if none is selected
+    }
+  }, [profile]);
+
+  useEffect(() => {
+    if (profile?.role === 'admin' && !selectedBranchId && branchOptions.length > 0) {
       setSelectedBranchId(branchOptions[0].id);
     }
-  }, [profile, branchOptions]);
+  }, [branchOptions, profile?.role, selectedBranchId]);
+
+  const incomeQuery = useMemoFirebase(() => {
+    if (!firestore || !selectedBranchId) return null;
+    return query(
+      collection(firestore, 'branches', selectedBranchId, 'income'),
+      where('serviceDate', '>=', Timestamp.fromDate(yearStartDate)),
+      where('serviceDate', '<=', Timestamp.fromDate(yearEndDate))
+    );
+  }, [firestore, selectedBranchId]);
+
+  const expenditureQuery = useMemoFirebase(() => {
+    if (!firestore || !selectedBranchId) return null;
+    return query(
+      collection(firestore, 'branches', selectedBranchId, 'expenditures'),
+      where('paymentDate', '>=', Timestamp.fromDate(yearStartDate)),
+      where('paymentDate', '<=', Timestamp.fromDate(yearEndDate))
+    );
+  }, [firestore, selectedBranchId]);
   
+  const tithersQuery = useMemoFirebase(() => {
+    if (!firestore || !selectedBranchId) return null;
+    return query(
+      collection(firestore, 'branches', selectedBranchId, 'tithers'),
+      where('date', '>=', Timestamp.fromDate(yearStartDate)),
+      where('date', '<=', Timestamp.fromDate(yearEndDate))
+    );
+  }, [firestore, selectedBranchId]);
+
+  const servicesQuery = useMemoFirebase(() => {
+    if (!firestore || !selectedBranchId) return null;
+    return query(
+      collection(firestore, 'branches', selectedBranchId, 'service_data'),
+      where('serviceDate', '>=', Timestamp.fromDate(yearStartDate)),
+      where('serviceDate', '<=', Timestamp.fromDate(yearEndDate))
+    );
+  }, [firestore, selectedBranchId]);
+
+  const contributionsQuery = useMemoFirebase(() => {
+    if (!firestore || !selectedBranchId) return null;
+     return query(
+      collection(firestore, 'branches', selectedBranchId, 'monthly_contributions'),
+      where('depositDate', '>=', Timestamp.fromDate(yearStartDate)),
+      where('depositDate', '<=', Timestamp.fromDate(yearEndDate))
+    );
+  }, [firestore, selectedBranchId]);
+
+  // Data Hooks
+  const { data: incomeRecords, isLoading: isLoadingIncome } = useCollection<IncomeRecord>(incomeQuery);
+  const { data: expenditureRecords, isLoading: isLoadingExpenditure } = useCollection<Expenditure>(expenditureQuery);
+  const { data: titherRecords, isLoading: isLoadingTithers } = useCollection<Tither>(tithersQuery);
+  const { data: serviceRecords, isLoading: isLoadingServices } = useCollection<ServiceData>(servicesQuery);
+  const { data: contributionRecords, isLoading: isLoadingContributions } = useCollection<MonthlyContribution>(contributionsQuery);
+
   const totalIncome = useMemo(() => 
     incomeRecords?.reduce((sum, record) => sum + record.firstOffering + record.secondOffering + record.childrenOffering + record.tithes + record.covenantOffering + record.thanksgivingOffering + record.specialDonations, 0) ?? 0,
     [incomeRecords]

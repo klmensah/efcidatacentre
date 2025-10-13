@@ -117,12 +117,12 @@ export async function generateReportData(db: Firestore, criteria: ReportCriteria
             summary.totalIncome = data.reduce((acc, cur) => acc + (cur.firstOffering + cur.secondOffering + cur.childrenOffering + cur.tithes + cur.covenantOffering + cur.thanksgivingOffering + cur.specialDonations), 0);
             break;
         case 'expenditure_summary':
-            data = await fetchData('expenditures', 'paymentDate');
+            data = await fetchData('expenditures', 'approvalDate');
             summary.totalExpenditure = data.reduce((acc, cur) => acc + cur.amount, 0);
             break;
         case 'income_vs_expenditure': {
             const incomeData = await fetchData('income', 'serviceDate');
-            const expenditureData = await fetchData('expenditures', 'paymentDate');
+            const expenditureData = await fetchData('expenditures', 'approvalDate');
             summary.totalIncome = incomeData.reduce((acc, cur) => acc + (cur.firstOffering + cur.secondOffering + cur.childrenOffering + cur.tithes + cur.covenantOffering + cur.thanksgivingOffering + cur.specialDonations), 0);
             summary.totalExpenditure = expenditureData.reduce((acc, cur) => acc + cur.amount, 0);
             summary.net = summary.totalIncome - summary.totalExpenditure;

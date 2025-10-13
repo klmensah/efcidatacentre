@@ -47,9 +47,9 @@ const getHeadersAndBody = (reportType: string, data: any[]) => {
             ]);
             break;
         case 'expenditure_summary':
-            headers = ['Date', 'Branch', 'Description', 'Type', 'Amount'];
+            headers = ['Approval Date', 'Branch', 'Description', 'Type', 'Amount'];
             body = data.map(row => [
-                format((row.paymentDate as Timestamp).toDate(), 'PP'),
+                format((row.approvalDate as Timestamp).toDate(), 'PP'),
                 row.branchName,
                 row.description,
                 row.expenditureType.replace(/_/g, ' '),
@@ -154,7 +154,7 @@ export const downloadAsPDF = (title: string, reportData: ReportData, filename: s
             headStyles: { fillColor: [38, 38, 38] },
             styles: { font: 'helvetica', fontSize: reportType === 'income_summary' ? 8 : 10 },
             didDrawCell: (data: any) => {
-                 if (footers.length > 0 && data.row.index >= body.length - footers.length) {
+                 if (footers.length > 0 && data.row.index >= body.length) {
                     doc.setFont(doc.getFont().fontName, 'bold');
                  }
             }

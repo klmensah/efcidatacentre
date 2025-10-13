@@ -9,7 +9,7 @@ const ExpenditureSummaryTable = ({ data, summary }: { data: Expenditure[], summa
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>Payment Date</TableHead>
+          <TableHead>Approval Date</TableHead>
           <TableHead>Branch</TableHead>
           <TableHead>Description</TableHead>
           <TableHead>Type</TableHead>
@@ -19,7 +19,7 @@ const ExpenditureSummaryTable = ({ data, summary }: { data: Expenditure[], summa
       <TableBody>
         {data.map((row) => (
           <TableRow key={row.id}>
-            <TableCell>{format((row.paymentDate as Timestamp).toDate(), 'PPP')}</TableCell>
+            <TableCell>{format((row.approvalDate as Timestamp).toDate(), 'PPP')}</TableCell>
             <TableCell>{(row as any).branchName || 'N/A'}</TableCell>
             <TableCell>{row.description}</TableCell>
             <TableCell className="capitalize">{row.expenditureType.replace(/_/g, ' ')}</TableCell>

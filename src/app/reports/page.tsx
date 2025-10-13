@@ -36,20 +36,19 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 
 const FormSchema = z.object({
   reportType: z.enum(['service_data', 'income_summary', 'expenditure_summary', 'income_vs_expenditure', 'monthly_contributions', 'tithers', 'members']),
-  periodType: z.enum(['monthly', 'quarterly']),
+  periodType: z.enum(['monthly', 'quarterly']).optional(),
   year: z.string().min(4, "Year is required."),
   month: z.string().optional(),
   quarter: z.string().optional(),
   branchId: z.string().min(1, "Please select a branch."),
 }).refine(data => {
-    if (data.reportType === 'members') return true; // Member directory does not need a period
+    if (data.reportType === 'members') return true;
     if (data.periodType === 'monthly') return !!data.month;
     if (data.periodType === 'quarterly') return !!data.quarter;
-    // Fallback for when periodType might not be set yet, but not for members report
-    return data.reportType !== 'members' ? false : true;
+    return false;
 }, {
-    message: "A month or quarter is required for this report type.",
-    path: ["month"] // You can point the error to a specific field if you want
+    message: "A time period is required for this report type.",
+    path: ["periodType"]
 });
 
 const currentYear = new Date().getFullYear();
@@ -126,7 +125,7 @@ export default function ReportsPage() {
     setReportData(null);
     
     try {
-      const result = await generateReportData(firestore, data);
+      const result = await generateReportData(firestore, data as any); // Cast to any to bypass refine issue in generateReportData
       if (result) {
         setReportData(result);
         setIsGenerated(true);

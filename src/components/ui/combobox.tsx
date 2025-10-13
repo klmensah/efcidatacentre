@@ -21,7 +21,7 @@ import {
 
 type ComboboxProps = {
   options: { label: string; value: string }[]
-  value: string
+  value?: string
   onChange: (value: string) => void
   placeholder?: string
   searchPlaceholder?: string
@@ -54,7 +54,15 @@ export function Combobox({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
-        <Command>
+        <Command
+          filter={(value, search) => {
+            const option = options.find(option => option.value === value);
+            if (option) {
+              return option.label.toLowerCase().includes(search.toLowerCase()) ? 1 : 0;
+            }
+            return 0;
+          }}
+        >
           <CommandInput 
             placeholder={searchPlaceholder}
           />

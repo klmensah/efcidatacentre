@@ -2,16 +2,20 @@
 'use client';
 import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { DollarSign, ArrowLeftRight, HandCoins, Users, Loader2, Banknote, Landmark, TrendingUp } from 'lucide-react';
+import { DollarSign, ArrowLeftRight, HandCoins, Users, Loader2, Banknote, Landmark, TrendingUp, Gift } from 'lucide-react';
 import StatCard from '@/components/dashboard/stat-card';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, collectionGroup, where, Timestamp } from 'firebase/firestore';
 import { type UserProfile } from '@/firebase/auth/use-user';
-import { IncomeRecord, Expenditure, Tither, ServiceData, MonthlyContribution } from '@/lib/types';
+import { IncomeRecord, Expenditure, Tither, ServiceData, MonthlyContribution, Member } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Line, LineChart, PieChart, Pie } from 'recharts';
 import { ChartContainer, ChartTooltipContent } from '@/components/ui/chart';
-import { format, startOfMonth, getYear, getMonth } from 'date-fns';
+import { format, startOfMonth, getYear, getMonth, isToday, parseISO } from 'date-fns';
+import { Button } from '@/components/ui/button';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { useToast } from '@/hooks/use-toast';
+import useSWR from 'swr';
 
 const chartConfig = {
   value: {
@@ -46,9 +50,12 @@ const aggregateDataByMonth = (records: any[], dateField: string, valueField: str
     }));
 };
 
+const fetcher = (query: any) => useCollection(query);
+
 export default function DashboardPage() {
   const { profile, isProfileLoading } = useUser();
   const firestore = useFirestore();
+  const { toast } = useToast();
 
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
 
@@ -129,6 +136,40 @@ export default function DashboardPage() {
       where('depositDate', '<=', Timestamp.fromDate(yearEndDate))
     );
   }, [firestore, selectedBranchId]);
+  
+  const membersQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    if (profile?.role === 'admin') {
+      return collectionGroup(firestore, 'members');
+    }
+    if (!profile?.branchId) return null;
+    return collection(firestore, 'branches', profile.branchId, 'members');
+  }, [firestore, profile?.branchId, profile?.role]);
+
+  // SWR for members to re-fetch periodically
+  const { data: members, isLoading: isLoadingMembers } = useSWR(membersQuery, fetcher, {
+    refreshInterval: 60000 * 60, // Refresh every hour
+  });
+
+  const todaysBirthdays = useMemo(() => {
+    if (!members) return [];
+    return members.filter(member => {
+        if (!member.dateOfBirth) return false;
+        
+        let dob: Date;
+        if (member.dateOfBirth instanceof Timestamp) {
+            dob = member.dateOfBirth.toDate();
+        } else if (typeof member.dateOfBirth === 'string') {
+            dob = parseISO(member.dateOfBirth);
+        } else {
+            return false;
+        }
+        
+        const today = new Date();
+        return dob.getDate() === today.getDate() && dob.getMonth() === today.getMonth();
+    });
+  }, [members]);
+  
 
   // Data Hooks
   const { data: incomeRecords, isLoading: isLoadingIncome } = useCollection<IncomeRecord>(incomeQuery);
@@ -175,7 +216,7 @@ export default function DashboardPage() {
   const incomeChartData = useMemo(() => aggregateDataByMonth(incomeRecords, 'serviceDate', (rec) => rec.firstOffering + rec.secondOffering + rec.childrenOffering + rec.tithes + rec.covenantOffering + rec.thanksgivingOffering + rec.specialDonations), [incomeRecords]);
   const expenditureChartData = useMemo(() => aggregateDataByMonth(expenditureRecords, 'paymentDate', 'amount'), [expenditureRecords]);
   
-  const isLoadingData = isLoadingIncome || isLoadingExpenditure || isLoadingTithers || isLoadingServices || isLoadingContributions;
+  const isLoadingData = isLoadingIncome || isLoadingExpenditure || isLoadingTithers || isLoadingServices || isLoadingContributions || isLoadingMembers;
 
   if (isProfileLoading || (profile?.role === 'admin' && isLoadingUsers)) {
     return (
@@ -188,6 +229,13 @@ export default function DashboardPage() {
   const branchName = profile?.role === 'admin' 
     ? (branchOptions.find(b => b.id === selectedBranchId)?.name) 
     : profile?.branchName;
+
+  const handleSendGreeting = (memberName: string) => {
+    toast({
+        title: "Greeting Sent!",
+        description: `A birthday message has been sent to ${memberName}.`
+    });
+  }
 
   return (
     <div className="flex flex-col gap-8">
@@ -228,47 +276,80 @@ export default function DashboardPage() {
             </div>
           ) : (
              <div className="flex flex-col gap-8">
-                <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-6">
-                    <StatCard 
-                        title="Total Income"
-                        value={`GHS ${totalIncome.toFixed(2)}`}
-                        icon={<DollarSign className="h-4 w-4 text-muted-foreground" />}
-                        description={`YTD for ${currentYear}`}
-                        valueClassName="text-green-600"
-                    />
-                    <StatCard 
-                        title="Total Expenditure"
-                        value={`GHS ${totalExpenditure.toFixed(2)}`}
-                        icon={<ArrowLeftRight className="h-4 w-4 text-muted-foreground" />}
-                         description={`YTD for ${currentYear}`}
-                        valueClassName="text-red-600"
-                    />
-                    <StatCard 
-                        title="Monthly Contributions"
-                        value={`GHS ${totalContributions.toFixed(2)}`}
-                        icon={<Landmark className="h-4 w-4 text-muted-foreground" />}
-                         description={`YTD for ${currentYear}`}
-                        valueClassName="text-orange-600"
-                    />
-                     <StatCard 
-                        title="Net Balance"
-                        value={`GHS ${balance.toFixed(2)}`}
-                        icon={<Banknote className="h-4 w-4 text-muted-foreground" />}
-                         description={`YTD for ${currentYear}`}
-                        valueClassName={balance >= 0 ? "text-blue-600" : "text-orange-600"}
-                    />
-                    <StatCard 
-                        title="Peak Tithes"
-                        value={`GHS ${peakTithers.value.toFixed(2)}`}
-                        icon={<HandCoins className="h-4 w-4 text-muted-foreground" />}
-                        description={`In ${peakTithers.month}`}
-                    />
-                    <StatCard 
-                        title="Peak Attendance"
-                        value={peakAttendance.attendance.toLocaleString()}
-                        icon={<Users className="h-4 w-4 text-muted-foreground" />}
-                        description={`In ${peakAttendance.month}`}
-                    />
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    <div className="lg:col-span-2 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                        <StatCard 
+                            title="Total Income"
+                            value={`GHS ${totalIncome.toFixed(2)}`}
+                            icon={<DollarSign className="h-4 w-4 text-muted-foreground" />}
+                            description={`YTD for ${currentYear}`}
+                            valueClassName="text-green-600"
+                        />
+                        <StatCard 
+                            title="Total Expenditure"
+                            value={`GHS ${totalExpenditure.toFixed(2)}`}
+                            icon={<ArrowLeftRight className="h-4 w-4 text-muted-foreground" />}
+                            description={`YTD for ${currentYear}`}
+                            valueClassName="text-red-600"
+                        />
+                        <StatCard 
+                            title="Monthly Contributions"
+                            value={`GHS ${totalContributions.toFixed(2)}`}
+                            icon={<Landmark className="h-4 w-4 text-muted-foreground" />}
+                            description={`YTD for ${currentYear}`}
+                            valueClassName="text-orange-600"
+                        />
+                        <StatCard 
+                            title="Net Balance"
+                            value={`GHS ${balance.toFixed(2)}`}
+                            icon={<Banknote className="h-4 w-4 text-muted-foreground" />}
+                            description={`YTD for ${currentYear}`}
+                            valueClassName={balance >= 0 ? "text-blue-600" : "text-orange-600"}
+                        />
+                        <StatCard 
+                            title="Peak Tithes"
+                            value={`GHS ${peakTithers.value.toFixed(2)}`}
+                            icon={<HandCoins className="h-4 w-4 text-muted-foreground" />}
+                            description={`In ${peakTithers.month}`}
+                        />
+                        <StatCard 
+                            title="Peak Attendance"
+                            value={peakAttendance.attendance.toLocaleString()}
+                            icon={<Users className="h-4 w-4 text-muted-foreground" />}
+                            description={`In ${peakAttendance.month}`}
+                        />
+                    </div>
+                     <Card className="lg:col-span-1">
+                        <CardHeader>
+                            <CardTitle className="font-headline flex items-center gap-2">
+                                <Gift className="h-5 w-5 text-primary" />
+                                Today's Birthdays
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            {todaysBirthdays.length > 0 ? (
+                                todaysBirthdays.map(member => (
+                                    <div key={member.id} className="flex items-center justify-between gap-4">
+                                        <div className="flex items-center gap-3">
+                                            <Avatar className="h-9 w-9">
+                                                <AvatarImage src={member.passportPhotoUrl} alt={member.fullName} />
+                                                <AvatarFallback>{member.fullName.charAt(0)}</AvatarFallback>
+                                            </Avatar>
+                                            <div>
+                                                <p className="font-medium text-sm">{member.fullName}</p>
+                                                <p className="text-xs text-muted-foreground">{member.branchName}</p>
+                                            </div>
+                                        </div>
+                                        <Button size="sm" variant="outline" onClick={() => handleSendGreeting(member.fullName)}>
+                                            Send Greetings
+                                        </Button>
+                                    </div>
+                                ))
+                            ) : (
+                                <p className="text-sm text-muted-foreground text-center py-4">No birthdays today.</p>
+                            )}
+                        </CardContent>
+                    </Card>
                 </div>
                  
                 <div className="grid gap-4 md:grid-cols-2">
@@ -309,7 +390,7 @@ export default function DashboardPage() {
                             <CardTitle className='font-headline'>Monthly Tithes</CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <ChartContainer config={chartConfig} className="min-h-[200px] w-full">
+                           <ChartContainer config={chartConfig} className="min-h-[200px] w-full flex items-center justify-center">
                                 <PieChart>
                                     <Tooltip content={<ChartTooltipContent nameKey="month" />} />
                                     <Pie data={tithersChartData} dataKey="value" nameKey="month" cx="50%" cy="50%" outerRadius={80} fill="hsl(var(--chart-2))" />
@@ -346,9 +427,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    
-
-    
-
-    

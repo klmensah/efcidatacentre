@@ -61,6 +61,7 @@ export type Tither = {
 export type Member = {
   id?: string;
   branchId: string;
+  branchName?: string;
   membershipNumber: string;
   fullName: string;
   address: string;

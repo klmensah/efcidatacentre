@@ -112,7 +112,7 @@ export default function DashboardPage() {
   const { data: incomeRecords, isLoading: isLoadingIncome } = useCollection<IncomeRecord>(incomeQuery);
   const { data: expenditureRecords, isLoading: isLoadingExpenditure } = useCollection<Expenditure>(expenditureQuery);
   const { data: titherRecords, isLoading: isLoadingTithers } = useCollection<Tither>(tithersQuery);
-  const { data: serviceRecords, isLoading: isLoadingServices } = useCollection<ServiceData>(serviceRecordsQuery);
+  const { data: serviceRecords, isLoading: isLoadingServices } = useCollection<ServiceData>(servicesQuery);
   const { data: contributionRecords, isLoading: isLoadingContributions } = useCollection<MonthlyContribution>(contributionsQuery);
 
 

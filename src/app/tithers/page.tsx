@@ -1,4 +1,3 @@
-
 'use client';
 import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
@@ -208,8 +207,8 @@ export default function TithersPage() {
                                        <Combobox
                                           options={memberOptions}
                                           value={field.value}
-                                          onChange={(value) => {
-                                            const selectedMember = memberOptions.find(opt => opt.value === value);
+                                          onChange={(selectedValue) => { // `selectedValue` is the membershipId
+                                            const selectedMember = memberOptions.find(opt => opt.value === selectedValue);
                                             form.setValue('memberName', selectedMember?.name || '');
                                             form.setValue('membershipId', selectedMember?.value || '');
                                             form.trigger(['memberName', 'membershipId']);
@@ -228,6 +227,19 @@ export default function TithersPage() {
                               render={({ field }) => (
                                   <FormItem>
                                       <FormLabel>Tither Name</FormLabel>
+                                      <FormControl>
+                                          <Input {...field} readOnly placeholder="Auto-populated" />
+                                      </FormControl>
+                                      <FormMessage />
+                                  </FormItem>
+                              )}
+                          />
+                           <FormField
+                              control={form.control}
+                              name="membershipId"
+                              render={({ field }) => (
+                                  <FormItem>
+                                      <FormLabel>Membership ID</FormLabel>
                                       <FormControl>
                                           <Input {...field} readOnly placeholder="Auto-populated" />
                                       </FormControl>

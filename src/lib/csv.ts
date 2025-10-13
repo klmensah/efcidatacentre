@@ -38,38 +38,64 @@ const convertToCSV = (data: any[], reportType: string) => {
         return "";
     }
 
-    if (reportType === 'service_data') {
-        const headers = ['Service Date', 'Branch', 'Service Type', 'Preacher', 'Total Attendance', 'Sermon Title'];
-        const csvRows = [
-            headers.join(','),
-            ...data.map(row => [
-                escapeField(row.serviceDate),
-                escapeField(row.branchName),
-                escapeField(row.serviceType?.replace(/_/g, ' ')),
-                escapeField(row.preacher),
-                escapeField(row.attendance?.total),
-                escapeField(row.sermon?.title)
-            ].join(','))
-        ];
-        return csvRows.join('\r\n');
+    let headers: string[] = [];
+    let csvRows: string[] = [];
+
+    switch (reportType) {
+        case 'service_data':
+            headers = ['Service Date', 'Branch', 'Service Type', 'Preacher', 'Total Attendance', 'Sermon Title'];
+            csvRows = [
+                headers.join(','),
+                ...data.map(row => [
+                    escapeField(row.serviceDate),
+                    escapeField(row.branchName),
+                    escapeField(row.serviceType?.replace(/_/g, ' ')),
+                    escapeField(row.preacher),
+                    escapeField(row.attendance?.total),
+                    escapeField(row.sermon?.title)
+                ].join(','))
+            ];
+            break;
+        
+        case 'income_summary':
+            const getTotalIncome = (record: any) => record.firstOffering + record.secondOffering + record.childrenOffering + record.tithes + record.covenantOffering + record.thanksgivingOffering + record.specialDonations;
+            headers = ['Service Date', 'Branch', 'Service Type', '1st Offering', '2nd Offering', 'Children', 'Tithes', 'Covenant', 'Thanksgiving', 'Special', 'Total Income'];
+            csvRows = [
+                headers.join(','),
+                ...data.map(row => [
+                    escapeField(row.serviceDate),
+                    escapeField(row.branchName),
+                    escapeField(row.serviceType?.replace(/_/g, ' ')),
+                    escapeField(row.firstOffering),
+                    escapeField(row.secondOffering),
+                    escapeField(row.childrenOffering),
+                    escapeField(row.tithes),
+                    escapeField(row.covenantOffering),
+                    escapeField(row.thanksgivingOffering),
+                    escapeField(row.specialDonations),
+                    escapeField(getTotalIncome(row)),
+                ].join(','))
+            ];
+            break;
+
+        default:
+            // Generic handling for other report types
+            const flattenedData = data.map(row => flattenObject(row));
+            
+            const headerSet = new Set<string>();
+            flattenedData.forEach(row => {
+                Object.keys(row).forEach(key => headerSet.add(key));
+            });
+            const dynamicHeaders = Array.from(headerSet);
+
+            csvRows = [
+                dynamicHeaders.join(','),
+                ...flattenedData.map(row => 
+                    dynamicHeaders.map(header => escapeField(row[header])).join(',')
+                )
+            ];
     }
-
-    // Generic handling for other report types
-    const flattenedData = data.map(row => flattenObject(row));
     
-    const headerSet = new Set<string>();
-    flattenedData.forEach(row => {
-        Object.keys(row).forEach(key => headerSet.add(key));
-    });
-    const headers = Array.from(headerSet);
-
-    const csvRows = [
-        headers.join(','),
-        ...flattenedData.map(row => 
-            headers.map(header => escapeField(row[header])).join(',')
-        )
-    ];
-
     return csvRows.join('\r\n');
 };
 

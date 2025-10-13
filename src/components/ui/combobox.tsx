@@ -70,9 +70,12 @@ export function Combobox({
                 .map((option) => (
                 <CommandItem
                   key={option.value}
-                  value={option.label}
+                  value={option.value}
                   onSelect={(currentValue) => {
-                    onChange(currentValue)
+                    const selected = options.find(opt => opt.value === currentValue);
+                    if (selected) {
+                      onChange(selected.value === value ? "" : selected.value);
+                    }
                     setSearchValue("")
                     setOpen(false)
                   }}
@@ -80,7 +83,7 @@ export function Combobox({
                   <Check
                     className={cn(
                       "mr-2 h-4 w-4",
-                      (value === option.value || value === option.label) ? "opacity-100" : "opacity-0"
+                      (value === option.value) ? "opacity-100" : "opacity-0"
                     )}
                   />
                   {option.label}

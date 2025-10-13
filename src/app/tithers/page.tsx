@@ -81,7 +81,6 @@ export default function TithersPage() {
     label: `${member.fullName} (${member.membershipNumber})`,
     value: member.membershipNumber,
     name: member.fullName,
-    id: member.membershipNumber,
   })) || [], [members]);
 
   function handleEdit(record: Tither) {
@@ -208,11 +207,11 @@ export default function TithersPage() {
                                       <FormLabel>Tither</FormLabel>
                                       <Combobox
                                           options={memberOptions}
-                                          value={field.value}
+                                          value={form.getValues('membershipId')}
                                           onChange={(value) => {
-                                            const selectedMember = memberOptions.find(opt => opt.name === value);
-                                            field.onChange(value);
-                                            form.setValue('membershipId', selectedMember?.id || '');
+                                            const selectedMember = memberOptions.find(opt => opt.value === value);
+                                            form.setValue('memberName', selectedMember?.name || '');
+                                            form.setValue('membershipId', selectedMember?.value || '');
                                           }}
                                           placeholder="Select member..."
                                           searchPlaceholder="Search member by ID or name..."
@@ -309,5 +308,3 @@ export default function TithersPage() {
     </div>
   );
 }
-
-    

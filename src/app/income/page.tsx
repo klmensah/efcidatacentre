@@ -273,7 +273,10 @@ export default function IncomePage() {
                                               <Calendar
                                                   mode="single"
                                                   selected={field.value}
-                                                  onSelect={field.onChange}
+                                                  onSelect={(date) => {
+                                                    field.onChange(date);
+                                                    setServiceDatePickerOpen(false);
+                                                  }}
                                                   disabled={(date) =>
                                                   date > new Date() || date < new Date("1900-01-01")
                                                   }
@@ -379,7 +382,10 @@ export default function IncomePage() {
                                               <Calendar
                                                   mode="single"
                                                   selected={field.value}
-                                                  onSelect={field.onChange}
+                                                  onSelect={(date) => {
+                                                    field.onChange(date);
+                                                    setDepositDatePickerOpen(false);
+                                                  }}
                                                   disabled={(date) =>
                                                   date > new Date() || date < new Date("1900-01-01")
                                                   }

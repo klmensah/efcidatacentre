@@ -211,7 +211,10 @@ export default function ExpendituresPage() {
                                   <Calendar
                                       mode="single"
                                       selected={field.value}
-                                      onSelect={field.onChange}
+                                      onSelect={(date) => {
+                                        field.onChange(date);
+                                        setApprovalDatePickerOpen(false);
+                                      }}
                                       disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
                                       initialFocus
                                   />
@@ -243,7 +246,10 @@ export default function ExpendituresPage() {
                                   <Calendar
                                       mode="single"
                                       selected={field.value}
-                                      onSelect={field.onChange}
+                                      onSelect={(date) => {
+                                        field.onChange(date);
+                                        setPaymentDatePickerOpen(false);
+                                      }}
                                       disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
                                       initialFocus
                                   />

@@ -2,12 +2,12 @@
 'use client';
 import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { DollarSign, ArrowLeftRight, HandCoins, Users, Loader2 } from 'lucide-react';
+import { DollarSign, ArrowLeftRight, HandCoins, Users, Loader2, Banknote } from 'lucide-react';
 import StatCard from '@/components/dashboard/stat-card';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, collectionGroup } from 'firebase/firestore';
 import { type UserProfile } from '@/firebase/auth/use-user';
-import { IncomeRecord, Expenditure, Tither, ServiceData } from '@/lib/types';
+import { IncomeRecord, Expenditure, Tither, ServiceData, MonthlyContribution } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Line, LineChart } from 'recharts';
 import { ChartContainer, ChartTooltipContent } from '@/components/ui/chart';
@@ -79,11 +79,17 @@ export default function DashboardPage() {
     return collection(firestore, 'branches', selectedBranchId, 'service_data');
   }, [firestore, selectedBranchId]);
 
+  const contributionsQuery = useMemoFirebase(() => {
+    if (!firestore || !selectedBranchId) return null;
+    return collection(firestore, 'branches', selectedBranchId, 'monthly_contributions');
+  }, [firestore, selectedBranchId]);
+
   // Data Hooks
   const { data: incomeRecords, isLoading: isLoadingIncome } = useCollection<IncomeRecord>(incomeQuery);
   const { data: expenditureRecords, isLoading: isLoadingExpenditure } = useCollection<Expenditure>(expenditureQuery);
   const { data: titherRecords, isLoading: isLoadingTithers } = useCollection<Tither>(tithersQuery);
   const { data: serviceRecords, isLoading: isLoadingServices } = useCollection<ServiceData>(servicesQuery);
+  const { data: contributionRecords, isLoading: isLoadingContributions } = useCollection<MonthlyContribution>(contributionsQuery);
 
 
   const branchOptions = useMemo(() => {
@@ -115,6 +121,16 @@ export default function DashboardPage() {
     [expenditureRecords]
   );
 
+  const totalContributions = useMemo(() =>
+    contributionRecords?.reduce((sum, record) => sum + record.contributionAmount, 0) ?? 0,
+    [contributionRecords]
+  );
+
+  const balance = useMemo(() =>
+    totalIncome - (totalExpenditure + totalContributions),
+    [totalIncome, totalExpenditure, totalContributions]
+  );
+
   const totalTithes = useMemo(() =>
     titherRecords?.reduce((sum, record) => sum + record.amount, 0) ?? 0,
     [titherRecords]
@@ -130,7 +146,7 @@ export default function DashboardPage() {
   const tithersChartData = useMemo(() => aggregateDataByMonth(titherRecords, 'date', 'amount'), [titherRecords]);
   const attendanceChartData = useMemo(() => aggregateDataByMonth(serviceRecords, 'serviceDate', (rec) => rec.attendance.total), [serviceRecords]);
 
-  const isLoadingData = isLoadingIncome || isLoadingExpenditure || isLoadingTithers || isLoadingServices;
+  const isLoadingData = isLoadingIncome || isLoadingExpenditure || isLoadingTithers || isLoadingServices || isLoadingContributions;
 
   if (isProfileLoading || (profile?.role === 'admin' && isLoadingUsers)) {
     return (
@@ -183,16 +199,24 @@ export default function DashboardPage() {
             </div>
           ) : (
              <div className="flex flex-col gap-8">
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
                     <StatCard 
                         title="Total Income"
                         value={`GH₵${totalIncome.toFixed(2)}`}
                         icon={<DollarSign className="h-4 w-4 text-muted-foreground" />}
+                        valueClassName="text-green-600"
                     />
                     <StatCard 
                         title="Total Expenditure"
                         value={`GH₵${totalExpenditure.toFixed(2)}`}
                         icon={<ArrowLeftRight className="h-4 w-4 text-muted-foreground" />}
+                        valueClassName="text-red-600"
+                    />
+                     <StatCard 
+                        title="Balance"
+                        value={`GH₵${balance.toFixed(2)}`}
+                        icon={<Banknote className="h-4 w-4 text-muted-foreground" />}
+                        valueClassName={balance >= 0 ? "text-blue-600" : "text-orange-600"}
                     />
                     <StatCard 
                         title="Total Tithes Paid"

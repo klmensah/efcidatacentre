@@ -214,7 +214,12 @@ export default function ExpendituresPage() {
                                       fromYear={new Date().getFullYear() - 10}
                                       toYear={new Date().getFullYear()}
                                       selected={field.value}
-                                      onSelect={(date) => { field.onChange(date!); setApprovalDatePickerOpen(false); }}
+                                      onSelect={(date) => {
+                                        if (date) {
+                                          field.onChange(date);
+                                        }
+                                        setApprovalDatePickerOpen(false);
+                                      }}
                                       disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
                                       initialFocus
                                   />
@@ -249,7 +254,12 @@ export default function ExpendituresPage() {
                                       fromYear={new Date().getFullYear() - 10}
                                       toYear={new Date().getFullYear()}
                                       selected={field.value}
-                                      onSelect={(date) => { field.onChange(date!); setPaymentDatePickerOpen(false); }}
+                                      onSelect={(date) => {
+                                        if (date) {
+                                          field.onChange(date);
+                                        }
+                                        setPaymentDatePickerOpen(false);
+                                      }}
                                       disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
                                       initialFocus
                                   />

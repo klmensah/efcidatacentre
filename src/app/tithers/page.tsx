@@ -185,8 +185,10 @@ export default function TithersPage() {
                                           toYear={new Date().getFullYear()}
                                           selected={field.value}
                                           onSelect={(date) => {
-                                              field.onChange(date!)
-                                              setDatePickerOpen(false)
+                                            if (date) {
+                                              field.onChange(date);
+                                            }
+                                            setDatePickerOpen(false);
                                           }}
                                           disabled={(date) =>
                                           date > new Date() || date < new Date("1900-01-01")

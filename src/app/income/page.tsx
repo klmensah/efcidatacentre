@@ -277,8 +277,10 @@ export default function IncomePage() {
                                                   toYear={new Date().getFullYear()}
                                                   selected={field.value}
                                                   onSelect={(date) => {
-                                                      field.onChange(date!)
-                                                      setServiceDatePickerOpen(false)
+                                                    if (date) {
+                                                      field.onChange(date);
+                                                    }
+                                                    setServiceDatePickerOpen(false);
                                                   }}
                                                   disabled={(date) =>
                                                   date > new Date() || date < new Date("1900-01-01")
@@ -389,8 +391,10 @@ export default function IncomePage() {
                                                   toYear={new Date().getFullYear()}
                                                   selected={field.value}
                                                   onSelect={(date) => {
-                                                      field.onChange(date!)
-                                                      setDepositDatePickerOpen(false)
+                                                    if (date) {
+                                                      field.onChange(date);
+                                                    }
+                                                    setDepositDatePickerOpen(false);
                                                   }}
                                                   disabled={(date) =>
                                                   date > new Date() || date < new Date("1900-01-01")

@@ -2,16 +2,16 @@
 'use client';
 import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { DollarSign, ArrowLeftRight, HandCoins, Users, Loader2, Banknote, Landmark } from 'lucide-react';
+import { DollarSign, ArrowLeftRight, HandCoins, Users, Loader2, Banknote, Landmark, TrendingUp } from 'lucide-react';
 import StatCard from '@/components/dashboard/stat-card';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, collectionGroup } from 'firebase/firestore';
+import { collection, query, collectionGroup, where, Timestamp } from 'firebase/firestore';
 import { type UserProfile } from '@/firebase/auth/use-user';
 import { IncomeRecord, Expenditure, Tither, ServiceData, MonthlyContribution } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Line, LineChart } from 'recharts';
 import { ChartContainer, ChartTooltipContent } from '@/components/ui/chart';
-import { format, startOfMonth } from 'date-fns';
+import { format, startOfMonth, getYear, getMonth } from 'date-fns';
 
 const chartConfig = {
   value: {
@@ -52,6 +52,10 @@ export default function DashboardPage() {
 
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
 
+  const currentYear = getYear(new Date());
+  const yearStartDate = new Date(currentYear, 0, 1);
+  const yearEndDate = new Date(currentYear, 11, 31, 23, 59, 59);
+
   const usersQuery = useMemoFirebase(() => {
     if (isProfileLoading || !firestore || profile?.role !== 'admin') return null;
     return collection(firestore, 'users');
@@ -61,34 +65,54 @@ export default function DashboardPage() {
 
   const incomeQuery = useMemoFirebase(() => {
     if (!firestore || !selectedBranchId) return null;
-    return collection(firestore, 'branches', selectedBranchId, 'income');
-  }, [firestore, selectedBranchId]);
+    return query(
+      collection(firestore, 'branches', selectedBranchId, 'income'),
+      where('serviceDate', '>=', Timestamp.fromDate(yearStartDate)),
+      where('serviceDate', '<=', Timestamp.fromDate(yearEndDate))
+    );
+  }, [firestore, selectedBranchId, yearStartDate, yearEndDate]);
 
   const expenditureQuery = useMemoFirebase(() => {
     if (!firestore || !selectedBranchId) return null;
-    return collection(firestore, 'branches', selectedBranchId, 'expenditures');
-  }, [firestore, selectedBranchId]);
+    return query(
+      collection(firestore, 'branches', selectedBranchId, 'expenditures'),
+      where('paymentDate', '>=', Timestamp.fromDate(yearStartDate)),
+      where('paymentDate', '<=', Timestamp.fromDate(yearEndDate))
+    );
+  }, [firestore, selectedBranchId, yearStartDate, yearEndDate]);
   
   const tithersQuery = useMemoFirebase(() => {
     if (!firestore || !selectedBranchId) return null;
-    return collection(firestore, 'branches', selectedBranchId, 'tithers');
-  }, [firestore, selectedBranchId]);
+    return query(
+      collection(firestore, 'branches', selectedBranchId, 'tithers'),
+      where('date', '>=', Timestamp.fromDate(yearStartDate)),
+      where('date', '<=', Timestamp.fromDate(yearEndDate))
+    );
+  }, [firestore, selectedBranchId, yearStartDate, yearEndDate]);
 
   const servicesQuery = useMemoFirebase(() => {
     if (!firestore || !selectedBranchId) return null;
-    return collection(firestore, 'branches', selectedBranchId, 'service_data');
-  }, [firestore, selectedBranchId]);
+    return query(
+      collection(firestore, 'branches', selectedBranchId, 'service_data'),
+      where('serviceDate', '>=', Timestamp.fromDate(yearStartDate)),
+      where('serviceDate', '<=', Timestamp.fromDate(yearEndDate))
+    );
+  }, [firestore, selectedBranchId, yearStartDate, yearEndDate]);
 
   const contributionsQuery = useMemoFirebase(() => {
     if (!firestore || !selectedBranchId) return null;
-    return collection(firestore, 'branches', selectedBranchId, 'monthly_contributions');
-  }, [firestore, selectedBranchId]);
+     return query(
+      collection(firestore, 'branches', selectedBranchId, 'monthly_contributions'),
+      where('depositDate', '>=', Timestamp.fromDate(yearStartDate)),
+      where('depositDate', '<=', Timestamp.fromDate(yearEndDate))
+    );
+  }, [firestore, selectedBranchId, yearStartDate, yearEndDate]);
 
   // Data Hooks
   const { data: incomeRecords, isLoading: isLoadingIncome } = useCollection<IncomeRecord>(incomeQuery);
   const { data: expenditureRecords, isLoading: isLoadingExpenditure } = useCollection<Expenditure>(expenditureQuery);
   const { data: titherRecords, isLoading: isLoadingTithers } = useCollection<Tither>(tithersQuery);
-  const { data: serviceRecords, isLoading: isLoadingServices } = useCollection<ServiceData>(servicesQuery);
+  const { data: serviceRecords, isLoading: isLoadingServices } = useCollection<ServiceData>(serviceRecordsQuery);
   const { data: contributionRecords, isLoading: isLoadingContributions } = useCollection<MonthlyContribution>(contributionsQuery);
 
 
@@ -131,21 +155,24 @@ export default function DashboardPage() {
     [totalIncome, totalExpenditure, totalContributions]
   );
 
-  const totalTithes = useMemo(() =>
-    titherRecords?.reduce((sum, record) => sum + record.amount, 0) ?? 0,
-    [titherRecords]
-  );
+  const tithersChartData = useMemo(() => aggregateDataByMonth(titherRecords, 'date', 'amount'), [titherRecords]);
+  
+  const attendanceChartData = useMemo(() => aggregateDataByMonth(serviceRecords, 'serviceDate', (rec) => rec.attendance.total), [serviceRecords]);
 
-   const totalAttendance = useMemo(() =>
-    serviceRecords?.reduce((sum, record) => sum + record.attendance.total, 0) ?? 0,
-    [serviceRecords]
-  );
+  const peakTithers = useMemo(() => {
+    if (!tithersChartData || tithersChartData.length === 0) return { month: 'N/A', value: 0 };
+    return tithersChartData.reduce((max, current) => current.value > max.value ? current : max, tithersChartData[0]);
+  }, [tithersChartData]);
+
+  const peakAttendance = useMemo(() => {
+    if (!attendanceChartData || attendanceChartData.length === 0) return { month: 'N/A', value: 0 };
+    return attendanceChartData.reduce((max, current) => current.value > max.value ? current : max, attendanceChartData[0]);
+  }, [attendanceChartData]);
+
 
   const incomeChartData = useMemo(() => aggregateDataByMonth(incomeRecords, 'serviceDate', (rec) => rec.firstOffering + rec.secondOffering + rec.childrenOffering + rec.tithes + rec.covenantOffering + rec.thanksgivingOffering + rec.specialDonations), [incomeRecords]);
   const expenditureChartData = useMemo(() => aggregateDataByMonth(expenditureRecords, 'paymentDate', 'amount'), [expenditureRecords]);
-  const tithersChartData = useMemo(() => aggregateDataByMonth(titherRecords, 'date', 'amount'), [titherRecords]);
-  const attendanceChartData = useMemo(() => aggregateDataByMonth(serviceRecords, 'serviceDate', (rec) => rec.attendance.total), [serviceRecords]);
-
+  
   const isLoadingData = isLoadingIncome || isLoadingExpenditure || isLoadingTithers || isLoadingServices || isLoadingContributions;
 
   if (isProfileLoading || (profile?.role === 'admin' && isLoadingUsers)) {
@@ -173,7 +200,7 @@ export default function DashboardPage() {
           <Card>
             <CardHeader>
                 <CardTitle className='font-headline'>Branch Data Viewer</CardTitle>
-                <CardDescription>Select a branch to view their key metrics and data.</CardDescription>
+                <CardDescription>Select a branch to view their key metrics and data for the current year ({currentYear}).</CardDescription>
             </CardHeader>
             <CardContent>
                 <Select onValueChange={setSelectedBranchId} value={selectedBranchId || ''}>
@@ -204,35 +231,41 @@ export default function DashboardPage() {
                         title="Total Income"
                         value={`GH₵${totalIncome.toFixed(2)}`}
                         icon={<DollarSign className="h-4 w-4 text-muted-foreground" />}
+                        description={`YTD for ${currentYear}`}
                         valueClassName="text-green-600"
                     />
                     <StatCard 
                         title="Total Expenditure"
                         value={`GH₵${totalExpenditure.toFixed(2)}`}
                         icon={<ArrowLeftRight className="h-4 w-4 text-muted-foreground" />}
+                         description={`YTD for ${currentYear}`}
                         valueClassName="text-red-600"
                     />
                     <StatCard 
                         title="Monthly Contributions"
                         value={`GH₵${totalContributions.toFixed(2)}`}
                         icon={<Landmark className="h-4 w-4 text-muted-foreground" />}
+                         description={`YTD for ${currentYear}`}
                         valueClassName="text-orange-600"
                     />
                      <StatCard 
                         title="Balance"
                         value={`GH₵${balance.toFixed(2)}`}
                         icon={<Banknote className="h-4 w-4 text-muted-foreground" />}
+                         description={`YTD for ${currentYear}`}
                         valueClassName={balance >= 0 ? "text-blue-600" : "text-orange-600"}
                     />
                     <StatCard 
-                        title="Total Tithes Paid"
-                        value={`GH₵${totalTithes.toFixed(2)}`}
+                        title="Peak Tithes"
+                        value={`GH₵${peakTithers.value.toFixed(2)}`}
                         icon={<HandCoins className="h-4 w-4 text-muted-foreground" />}
+                        description={`In ${peakTithers.month}`}
                     />
                     <StatCard 
-                        title="Total Attendance"
-                        value={totalAttendance.toLocaleString()}
+                        title="Peak Attendance"
+                        value={peakAttendance.value.toLocaleString()}
                         icon={<Users className="h-4 w-4 text-muted-foreground" />}
+                        description={`In ${peakAttendance.month}`}
                     />
                 </div>
                  

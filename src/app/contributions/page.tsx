@@ -211,12 +211,7 @@ export default function ContributionsPage() {
                                           <Calendar
                                               mode="single"
                                               selected={field.value}
-                                              onSelect={(date) => {
-                                                if (date) {
-                                                  field.onChange(date);
-                                                }
-                                                setMonthPickerOpen(false);
-                                              }}
+                                              onSelect={field.onChange}
                                               onMonthChange={field.onChange}
                                               captionLayout="dropdown-buttons"
                                               fromYear={2020}
@@ -275,12 +270,7 @@ export default function ContributionsPage() {
                                   <Calendar
                                       mode="single"
                                       selected={field.value}
-                                      onSelect={(date) => {
-                                        if (date) {
-                                          field.onChange(date);
-                                        }
-                                        setDepositDatePickerOpen(false);
-                                      }}
+                                      onSelect={field.onChange}
                                       disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
                                       captionLayout="dropdown-buttons" fromYear={new Date().getFullYear() - 10} toYear={new Date().getFullYear()}
                                       initialFocus

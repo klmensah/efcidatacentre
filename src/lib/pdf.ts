@@ -66,12 +66,11 @@ const getHeadersAndBody = (reportType: string, data: any[]) => {
             ]);
             break;
         case 'tithers':
-            headers = ['Date', 'Branch', 'Membership ID', 'Name', 'Amount'];
+            headers = ['Date', 'Branch', 'Membership ID', 'Amount'];
             body = data.map(row => [
                 format((row.date as Timestamp).toDate(), 'PP'),
                 row.branchName,
                 row.membershipId,
-                row.memberName,
                 `GH₵${row.amount.toFixed(2)}`,
             ]);
             break;
@@ -164,5 +163,3 @@ export const downloadAsPDF = (title: string, reportData: ReportData, filename: s
 
     doc.save(`${filename}.pdf`);
 };
-
-    

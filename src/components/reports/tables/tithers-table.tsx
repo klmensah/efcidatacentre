@@ -12,7 +12,6 @@ const TithersTable = ({ data }: { data: Tither[] }) => {
           <TableHead>Date</TableHead>
           <TableHead>Branch</TableHead>
           <TableHead>Membership ID</TableHead>
-          <TableHead>Name</TableHead>
           <TableHead className="text-right">Amount</TableHead>
         </TableRow>
       </TableHeader>
@@ -22,7 +21,6 @@ const TithersTable = ({ data }: { data: Tither[] }) => {
             <TableCell>{format((row.date as Timestamp).toDate(), 'PPP')}</TableCell>
             <TableCell>{(row as any).branchName || 'N/A'}</TableCell>
             <TableCell>{row.membershipId}</TableCell>
-            <TableCell>{row.memberName}</TableCell>
             <TableCell className="text-right">GH₵{row.amount.toFixed(2)}</TableCell>
           </TableRow>
         ))}
@@ -32,5 +30,3 @@ const TithersTable = ({ data }: { data: Tither[] }) => {
 };
 
 export default TithersTable;
-
-    

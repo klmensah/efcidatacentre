@@ -134,6 +134,20 @@ const convertToCSV = (reportData: ReportData) => {
             csvRows = [headers.join(','), ...body, totalRow.join(',')];
             break;
         }
+
+        case 'members':
+            headers = ['Membership ID', 'Full Name', 'Contact', 'Department', 'Branch'];
+            csvRows = [
+                headers.join(','),
+                ...data.map(row => [
+                    escapeField(row.membershipNumber),
+                    escapeField(row.fullName),
+                    escapeField(row.contact?.phone),
+                    escapeField(row.department || 'N/A'),
+                    escapeField(row.branchName)
+                ].join(','))
+            ];
+            break;
         
         default: {
             // Generic handling for other report types

@@ -133,7 +133,7 @@ export default function DashboardPage() {
       // Auto-select the first branch for admin if none is selected
       setSelectedBranchId(branchOptions[0].id);
     }
-  }, [profile, branchOptions, selectedBranchId]);
+  }, [profile, branchOptions]);
   
   const totalIncome = useMemo(() => 
     incomeRecords?.reduce((sum, record) => sum + record.firstOffering + record.secondOffering + record.childrenOffering + record.tithes + record.covenantOffering + record.thanksgivingOffering + record.specialDonations, 0) ?? 0,
@@ -347,3 +347,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    

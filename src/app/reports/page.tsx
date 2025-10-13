@@ -42,13 +42,14 @@ const FormSchema = z.object({
   quarter: z.string().optional(),
   branchId: z.string().min(1, "Please select a branch."),
 }).refine(data => {
-    if (data.reportType === 'members') return true;
+    if (data.reportType === 'members') return true; // Member directory does not need a period
     if (data.periodType === 'monthly') return !!data.month;
     if (data.periodType === 'quarterly') return !!data.quarter;
-    return true;
+    // Fallback for when periodType might not be set yet, but not for members report
+    return data.reportType !== 'members' ? false : true;
 }, {
-    message: "Please select a month or quarter.",
-    path: ["month"]
+    message: "A month or quarter is required for this report type.",
+    path: ["month"] // You can point the error to a specific field if you want
 });
 
 const currentYear = new Date().getFullYear();

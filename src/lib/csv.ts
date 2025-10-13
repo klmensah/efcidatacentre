@@ -33,7 +33,8 @@ const escapeField = (field: any): string => {
     return stringField;
 };
 
-const convertToCSV = (data: any[], reportType: string) => {
+const convertToCSV = (reportData: ReportData) => {
+    const { data, reportType, summary } = reportData;
     if (!data || data.length === 0) {
         return "";
     }
@@ -57,12 +58,10 @@ const convertToCSV = (data: any[], reportType: string) => {
             ];
             break;
         
-        case 'income_summary':
+        case 'income_summary': {
             const getTotalIncome = (record: any) => record.firstOffering + record.secondOffering + record.childrenOffering + record.tithes + record.covenantOffering + record.thanksgivingOffering + record.specialDonations;
             headers = ['Service Date', 'Branch', 'Service Type', '1st Offering', '2nd Offering', 'Children', 'Tithes', 'Covenant', 'Thanksgiving', 'Special', 'Total Income'];
-            csvRows = [
-                headers.join(','),
-                ...data.map(row => [
+            const body = data.map(row => [
                     escapeField(row.serviceDate),
                     escapeField(row.branchName),
                     escapeField(row.serviceType?.replace(/_/g, ' ')),
@@ -74,25 +73,69 @@ const convertToCSV = (data: any[], reportType: string) => {
                     escapeField(row.thanksgivingOffering),
                     escapeField(row.specialDonations),
                     escapeField(getTotalIncome(row)),
-                ].join(','))
-            ];
-            break;
+            ].join(','));
+            
+            const totalRow = Array(headers.length).fill('');
+            totalRow[0] = 'Total';
+            totalRow[headers.length - 1] = escapeField(summary.totalIncome);
 
-        case 'expenditure_summary':
+            csvRows = [headers.join(','), ...body, totalRow.join(',')];
+            break;
+        }
+
+        case 'expenditure_summary': {
             headers = ['Approval Date', 'Branch', 'Description', 'Type', 'Amount'];
-            csvRows = [
-                headers.join(','),
-                ...data.map(row => [
+            const body = data.map(row => [
                     escapeField(row.approvalDate),
                     escapeField(row.branchName),
                     escapeField(row.description),
                     escapeField(row.expenditureType?.replace(/_/g, ' ')),
                     escapeField(row.amount),
-                ].join(','))
-            ];
-            break;
+            ].join(','));
 
-        default:
+            const totalRow = Array(headers.length).fill('');
+            totalRow[0] = 'Total';
+            totalRow[headers.length - 1] = escapeField(summary.totalExpenditure);
+
+            csvRows = [headers.join(','), ...body, totalRow.join(',')];
+            break;
+        }
+
+        case 'monthly_contributions': {
+            headers = ['Month/Year', 'Branch', 'Deposited By', 'Amount'];
+            const body = data.map(row => [
+                    escapeField(row.monthYear),
+                    escapeField(row.branchName),
+                    escapeField(row.depositedBy),
+                    escapeField(row.contributionAmount),
+            ].join(','));
+            
+            const totalRow = Array(headers.length).fill('');
+            totalRow[0] = 'Total';
+            totalRow[headers.length - 1] = escapeField(summary.totalContributions);
+
+            csvRows = [headers.join(','), ...body, totalRow.join(',')];
+            break;
+        }
+
+        case 'tithers': {
+            headers = ['Date', 'Branch', 'Membership ID', 'Amount'];
+             const body = data.map(row => [
+                    escapeField(row.date),
+                    escapeField(row.branchName),
+                    escapeField(row.membershipId),
+                    escapeField(row.amount),
+            ].join(','));
+            
+            const totalRow = Array(headers.length).fill('');
+            totalRow[0] = 'Total';
+            totalRow[headers.length - 1] = escapeField(summary.totalTithers);
+
+            csvRows = [headers.join(','), ...body, totalRow.join(',')];
+            break;
+        }
+        
+        default: {
             // Generic handling for other report types
             const flattenedData = data.map(row => flattenObject(row));
             
@@ -108,6 +151,7 @@ const convertToCSV = (data: any[], reportType: string) => {
                     dynamicHeaders.map(header => escapeField(row[header])).join(',')
                 )
             ];
+        }
     }
     
     return csvRows.join('\r\n');
@@ -115,7 +159,7 @@ const convertToCSV = (data: any[], reportType: string) => {
 
 
 export const downloadAsCSV = (reportData: ReportData, filename: string) => {
-    const csvString = convertToCSV(reportData.data, reportData.reportType);
+    const csvString = convertToCSV(reportData);
     const blob = new Blob([`\uFEFF${csvString}`], { type: 'text/csv;charset=utf-8;' }); // Add BOM for Excel
     const link = document.createElement("a");
     if (link.download !== undefined) {

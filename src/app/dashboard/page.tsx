@@ -24,7 +24,7 @@ const chartConfig = {
   }
 };
 
-const aggregateDataByMonth = (records: any[], dateField: string, valueField: string | ((rec: any) => number)) => {
+const aggregateDataByMonth = (records: any[], dateField: string, valueField: string | ((rec: any) => number), dataKey: string = 'value') => {
     if (!records) return [];
 
     const monthlyData = new Map<string, number>();
@@ -42,7 +42,7 @@ const aggregateDataByMonth = (records: any[], dateField: string, valueField: str
 
     return sortedKeys.map(key => ({
         month: key,
-        value: monthlyData.get(key) || 0
+        [dataKey]: monthlyData.get(key) || 0
     }));
 };
 
@@ -51,6 +51,7 @@ export default function DashboardPage() {
   const firestore = useFirestore();
 
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
+  const [isInitialLoad, setIsInitialLoad] = useState(true);
 
   const currentYear = getYear(new Date());
   const yearStartDate = new Date(currentYear, 0, 1);
@@ -80,10 +81,11 @@ export default function DashboardPage() {
   }, [profile]);
 
   useEffect(() => {
-    if (profile?.role === 'admin' && !selectedBranchId && branchOptions.length > 0) {
+    if (profile?.role === 'admin' && branchOptions.length > 0 && isInitialLoad) {
       setSelectedBranchId(branchOptions[0].id);
+      setIsInitialLoad(false);
     }
-  }, [branchOptions, profile?.role, selectedBranchId]);
+  }, [branchOptions, profile?.role, isInitialLoad]);
 
   const incomeQuery = useMemoFirebase(() => {
     if (!firestore || !selectedBranchId) return null;
@@ -159,7 +161,7 @@ export default function DashboardPage() {
 
   const tithersChartData = useMemo(() => aggregateDataByMonth(titherRecords, 'date', 'amount'), [titherRecords]);
   
-  const attendanceChartData = useMemo(() => aggregateDataByMonth(serviceRecords, 'serviceDate', (rec) => rec.attendance.total), [serviceRecords]);
+  const attendanceChartData = useMemo(() => aggregateDataByMonth(serviceRecords, 'serviceDate', (rec) => rec.attendance.total, 'attendance'), [serviceRecords]);
 
   const peakTithers = useMemo(() => {
     if (!tithersChartData || tithersChartData.length === 0) return { month: 'N/A', value: 0 };
@@ -167,8 +169,8 @@ export default function DashboardPage() {
   }, [tithersChartData]);
 
   const peakAttendance = useMemo(() => {
-    if (!attendanceChartData || attendanceChartData.length === 0) return { month: 'N/A', value: 0 };
-    return attendanceChartData.reduce((max, current) => current.value > max.value ? current : max, attendanceChartData[0]);
+    if (!attendanceChartData || attendanceChartData.length === 0) return { month: 'N/A', attendance: 0 };
+    return attendanceChartData.reduce((max, current) => current.attendance > max.attendance ? current : max, attendanceChartData[0]);
   }, [attendanceChartData]);
 
 
@@ -265,7 +267,7 @@ export default function DashboardPage() {
                     />
                     <StatCard 
                         title="Peak Attendance"
-                        value={peakAttendance.value.toLocaleString()}
+                        value={peakAttendance.attendance.toLocaleString()}
                         icon={<Users className="h-4 w-4 text-muted-foreground" />}
                         description={`In ${peakAttendance.month}`}
                     />
@@ -331,7 +333,7 @@ export default function DashboardPage() {
                                     <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} fontSize={12} />
                                     <YAxis />
                                     <Tooltip content={<ChartTooltipContent />} />
-                                    <Line type="monotone" dataKey="value" stroke="hsl(var(--chart-2))" strokeWidth={2} dot={false} />
+                                    <Line type="monotone" dataKey="attendance" stroke="hsl(var(--chart-2))" strokeWidth={2} dot={false} />
                                 </LineChart>
                             </ChartContainer>
                         </CardContent>

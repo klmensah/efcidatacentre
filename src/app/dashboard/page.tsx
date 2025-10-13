@@ -252,7 +252,7 @@ export default function DashboardPage() {
                         valueClassName="text-orange-600"
                     />
                      <StatCard 
-                        title="Balance"
+                        title="Net Balance"
                         value={`GHS ${balance.toFixed(2)}`}
                         icon={<Banknote className="h-4 w-4 text-muted-foreground" />}
                          description={`YTD for ${currentYear}`}

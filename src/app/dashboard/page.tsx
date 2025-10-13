@@ -2,7 +2,7 @@
 'use client';
 import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { DollarSign, ArrowLeftRight, HandCoins, Users, Loader2, Banknote } from 'lucide-react';
+import { DollarSign, ArrowLeftRight, HandCoins, Users, Loader2, Banknote, Landmark } from 'lucide-react';
 import StatCard from '@/components/dashboard/stat-card';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, collectionGroup } from 'firebase/firestore';
@@ -199,7 +199,7 @@ export default function DashboardPage() {
             </div>
           ) : (
              <div className="flex flex-col gap-8">
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+                <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-6">
                     <StatCard 
                         title="Total Income"
                         value={`GH₵${totalIncome.toFixed(2)}`}
@@ -211,6 +211,12 @@ export default function DashboardPage() {
                         value={`GH₵${totalExpenditure.toFixed(2)}`}
                         icon={<ArrowLeftRight className="h-4 w-4 text-muted-foreground" />}
                         valueClassName="text-red-600"
+                    />
+                    <StatCard 
+                        title="Monthly Contributions"
+                        value={`GH₵${totalContributions.toFixed(2)}`}
+                        icon={<Landmark className="h-4 w-4 text-muted-foreground" />}
+                        valueClassName="text-orange-600"
                     />
                      <StatCard 
                         title="Balance"
@@ -308,5 +314,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    

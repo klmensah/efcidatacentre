@@ -34,7 +34,7 @@ const FormSchema = z.object({
   date: z.date({ required_error: "A date is required." }),
   membershipId: z.string().min(1, { message: "Membership ID is required." }),
   memberName: z.string().min(2, { message: "Name is required." }),
-  amount: z.coerce.number().min(0, { message: "Amount must be a positive number." }),
+  amount: z.coerce.number().min(0.01, { message: "Amount must be greater than 0." }),
 });
 
 type TitherFormValues = z.infer<typeof FormSchema>;
@@ -81,6 +81,7 @@ export default function TithersPage() {
     label: `${member.fullName} (${member.membershipNumber})`,
     value: member.membershipNumber,
     name: member.fullName,
+    id: member.membershipNumber,
   })) || [], [members]);
 
   function handleEdit(record: Tither) {
@@ -201,7 +202,7 @@ export default function TithersPage() {
                               />
                           <FormField
                               control={form.control}
-                              name="membershipId"
+                              name="memberName"
                               render={({ field }) => (
                                   <FormItem className="flex flex-col">
                                       <FormLabel>Tither</FormLabel>
@@ -209,14 +210,27 @@ export default function TithersPage() {
                                           options={memberOptions}
                                           value={field.value}
                                           onChange={(value) => {
-                                            const selectedMember = memberOptions.find(opt => opt.value === value);
+                                            const selectedMember = memberOptions.find(opt => opt.name === value);
                                             field.onChange(value);
-                                            form.setValue('memberName', selectedMember?.name || '');
+                                            form.setValue('membershipId', selectedMember?.id || '');
                                           }}
                                           placeholder="Select member..."
                                           searchPlaceholder="Search member by ID or name..."
                                           emptyPlaceholder="No member found."
                                       />
+                                      <FormMessage />
+                                  </FormItem>
+                              )}
+                          />
+                          <FormField
+                              control={form.control}
+                              name="membershipId"
+                              render={({ field }) => (
+                                  <FormItem>
+                                      <FormLabel>Membership ID</FormLabel>
+                                      <FormControl>
+                                          <Input {...field} readOnly placeholder="Auto-populated" />
+                                      </FormControl>
                                       <FormMessage />
                                   </FormItem>
                               )}

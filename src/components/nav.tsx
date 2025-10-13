@@ -26,12 +26,12 @@ import { useUser } from '@/firebase';
 
 const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard /> },
-  { href: '/services', label: 'Service Logging', icon: <CalendarCheck /> },
+  { href: '/members', label: 'Member Directory', icon: <BookUser /> },
+  { href: '/tithers', label: 'Tithers List', icon: <HandCoins /> },
+  { href: '/services', label: 'Service Data', icon: <CalendarCheck /> },
   { href: '/income', label: 'Income', icon: <DollarSign /> },
   { href: '/expenditures', label: 'Expenditures', icon: <ArrowLeftRight /> },
   { href: '/contributions', label: 'Monthly Contributions', icon: <Landmark /> },
-  { href: '/tithers', label: 'Tither List', icon: <HandCoins /> },
-  { href: '/members', label: 'Member Directory', icon: <BookUser /> },
   { href: '/reports', label: 'Reports', icon: <FileText /> },
 ];
 

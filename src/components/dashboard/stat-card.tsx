@@ -24,7 +24,7 @@ import {
           {icon}
         </CardHeader>
         <CardContent className="break-words">
-          <div className={cn("text-2xl font-bold text-center", valueClassName)}>{value}</div>
+          <div className={cn("text-xl font-bold text-center", valueClassName)}>{value}</div>
           <p className="text-xs text-muted-foreground text-center">{description}</p>
         </CardContent>
       </Card>

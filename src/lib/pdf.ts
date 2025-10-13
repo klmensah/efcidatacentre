@@ -135,9 +135,9 @@ export const downloadAsPDF = (title: string, reportData: ReportData, filename: s
              if (reportType === 'income_summary' && summary.totalIncome !== undefined) {
                 const emptyCells = Array(headers.length - 2).fill('');
                 footers.push(['Total', ...emptyCells, `GH₵${summary.totalIncome.toFixed(2)}`]);
-            } else if (summary.totalExpenditure !== undefined) {
+            } else if (reportType === 'expenditure_summary' && summary.totalExpenditure !== undefined) {
                 footers.push(['Total', '', '', '', `GH₵${summary.totalExpenditure.toFixed(2)}`]);
-            } else if (summary.totalContributions !== undefined) {
+            } else if (reportType === 'monthly_contributions' && summary.totalContributions !== undefined) {
                 footers.push(['Total', '', '', `GH₵${summary.totalContributions.toFixed(2)}`]);
             }
         }
@@ -154,7 +154,7 @@ export const downloadAsPDF = (title: string, reportData: ReportData, filename: s
             headStyles: { fillColor: [38, 38, 38] },
             styles: { font: 'helvetica', fontSize: reportType === 'income_summary' ? 8 : 10 },
             didDrawCell: (data: any) => {
-                 if (footers.length > 0 && data.row.index >= body.length) {
+                 if (footers.length > 0 && data.row.index >= body.length - footers.length) {
                     doc.setFont(doc.getFont().fontName, 'bold');
                  }
             }

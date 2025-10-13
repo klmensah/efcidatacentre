@@ -1,10 +1,10 @@
 
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tither } from '@/lib/types';
 import { format } from 'date-fns';
 import { Timestamp } from 'firebase/firestore';
 
-const TithersTable = ({ data }: { data: Tither[] }) => {
+const TithersTable = ({ data, summary }: { data: Tither[], summary?: any }) => {
   return (
     <Table>
       <TableHeader>
@@ -25,6 +25,14 @@ const TithersTable = ({ data }: { data: Tither[] }) => {
           </TableRow>
         ))}
       </TableBody>
+      {summary && summary.totalTithers !== undefined && (
+        <TableFooter>
+            <TableRow>
+                <TableCell colSpan={3} className="text-right font-bold">Total</TableCell>
+                <TableCell className="text-right font-bold">GH₵{summary.totalTithers.toFixed(2)}</TableCell>
+            </TableRow>
+        </TableFooter>
+      )}
     </Table>
   );
 };

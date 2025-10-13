@@ -139,6 +139,8 @@ export const downloadAsPDF = (title: string, reportData: ReportData, filename: s
                 footers.push(['Total', '', '', '', `GH₵${summary.totalExpenditure.toFixed(2)}`]);
             } else if (reportType === 'monthly_contributions' && summary.totalContributions !== undefined) {
                 footers.push(['Total', '', '', `GH₵${summary.totalContributions.toFixed(2)}`]);
+            } else if (reportType === 'tithers' && summary.totalTithers !== undefined) {
+                footers.push(['Total', '', '', `GH₵${summary.totalTithers.toFixed(2)}`]);
             }
         }
         

@@ -30,7 +30,7 @@ const ReportPreview = ({ reportData }: ReportPreviewProps) => {
       case 'monthly_contributions':
           return <MonthlyContributionsTable data={data} summary={summary} />;
       case 'tithers':
-          return <TithersTable data={data} />;
+          return <TithersTable data={data} summary={summary} />;
       case 'members':
           return <MembersTable data={data} />;
       default:

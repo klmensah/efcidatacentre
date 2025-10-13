@@ -135,6 +135,7 @@ export async function generateReportData(db: Firestore, criteria: ReportCriteria
             break;
         case 'tithers':
             data = await fetchData('tithers', 'date');
+            summary.totalTithers = data.reduce((acc, cur) => acc + cur.amount, 0);
             break;
         case 'members':
             data = await fetchData('members');

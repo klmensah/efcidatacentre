@@ -1,3 +1,4 @@
+
 "use client"
 
 import * as React from "react"
@@ -37,8 +38,9 @@ export function Combobox({
   emptyPlaceholder = "No results found.",
 }: ComboboxProps) {
   const [open, setOpen] = React.useState(false)
+  const [searchValue, setSearchValue] = React.useState("")
 
-  const selectedOption = options.find((option) => option.value.toLowerCase() === value?.toLowerCase())
+  const selectedOption = options.find((option) => option.value === value)
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -49,33 +51,36 @@ export function Combobox({
           aria-expanded={open}
           className="w-full justify-between font-normal"
         >
-          {value ? (selectedOption ? selectedOption.label : value) : placeholder}
+          {selectedOption ? selectedOption.label : placeholder}
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
-        <Command shouldFilter={false}>
+        <Command>
           <CommandInput 
             placeholder={searchPlaceholder}
-            value={value}
-            onValueChange={onChange}
+            value={searchValue}
+            onValueChange={setSearchValue}
           />
           <CommandList>
             <CommandEmpty>{emptyPlaceholder}</CommandEmpty>
             <CommandGroup>
-              {options.filter(option => option.label.toLowerCase().includes(value.toLowerCase())).map((option) => (
+              {options
+                .filter(option => option.label.toLowerCase().includes(searchValue.toLowerCase()))
+                .map((option) => (
                 <CommandItem
                   key={option.value}
                   value={option.value}
                   onSelect={(currentValue) => {
-                    onChange(options.find(o => o.value.toLowerCase() === currentValue)?.label || '')
+                    onChange(currentValue)
+                    setSearchValue("")
                     setOpen(false)
                   }}
                 >
                   <Check
                     className={cn(
                       "mr-2 h-4 w-4",
-                      value.toLowerCase() === option.value.toLowerCase() ? "opacity-100" : "opacity-0"
+                      value === option.value ? "opacity-100" : "opacity-0"
                     )}
                   />
                   {option.label}
@@ -88,3 +93,5 @@ export function Combobox({
     </Popover>
   )
 }
+
+    

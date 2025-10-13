@@ -53,7 +53,8 @@ export type Tither = {
   id?: string;
   branchId: string;
   date: any;
-  name: string;
+  membershipId: string;
+  memberName: string;
   amount: number;
 };
 
@@ -99,3 +100,5 @@ export type ReportData = {
     data: any[];
     summary?: any;
 }
+
+    

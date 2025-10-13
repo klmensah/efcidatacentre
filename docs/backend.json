@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "UserProfile": {
@@ -112,10 +113,11 @@
       "properties": {
         "branchId": { "type": "string" },
         "date": { "type": "string", "format": "date-time" },
-        "name": { "type": "string" },
+        "membershipId": { "type": "string" },
+        "memberName": { "type": "string" },
         "amount": { "type": "number" }
       },
-      "required": ["branchId", "date", "name", "amount"]
+      "required": ["branchId", "date", "membershipId", "memberName", "amount"]
     },
     "Member": {
       "title": "Member",
@@ -203,3 +205,5 @@
     }
   }
 }
+
+    

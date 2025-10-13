@@ -32,14 +32,16 @@ import { FirestorePermissionError } from '@/firebase/errors';
 
 const FormSchema = z.object({
   date: z.date({ required_error: "A date is required." }),
-  name: z.string().min(2, { message: "Name is required." }),
+  membershipId: z.string().min(1, { message: "Membership ID is required." }),
+  memberName: z.string().min(2, { message: "Name is required." }),
   amount: z.coerce.number().min(0, { message: "Amount must be a positive number." }),
 });
 
 type TitherFormValues = z.infer<typeof FormSchema>;
 
 const defaultFormValues: Partial<TitherFormValues> = {
-  name: '',
+  membershipId: '',
+  memberName: '',
   amount: 0,
 };
 
@@ -76,8 +78,9 @@ export default function TithersPage() {
   const isEditing = editingRecord !== null;
 
   const memberOptions = useMemo(() => members?.map(member => ({
-    label: member.fullName,
-    value: member.fullName,
+    label: `${member.fullName} (${member.membershipNumber})`,
+    value: member.membershipNumber,
+    name: member.fullName,
   })) || [], [members]);
 
   function handleEdit(record: Tither) {
@@ -105,7 +108,7 @@ export default function TithersPage() {
             .then(() => {
                 toast({
                     title: "Tither Updated",
-                    description: `Record for ${data.name} has been updated.`
+                    description: `Record for ${data.memberName} has been updated.`
                 });
                 handleCancelEdit();
             })
@@ -123,7 +126,7 @@ export default function TithersPage() {
             .then(() => {
                 toast({
                   title: "Tither Added",
-                  description: `${data.name} has been added to the tithers list.`,
+                  description: `${data.memberName} has been added to the tithers list.`,
                 });
                 form.reset(defaultFormValues);
             })
@@ -198,17 +201,21 @@ export default function TithersPage() {
                               />
                           <FormField
                               control={form.control}
-                              name="name"
+                              name="membershipId"
                               render={({ field }) => (
                                   <FormItem className="flex flex-col">
-                                      <FormLabel>Tither Name</FormLabel>
+                                      <FormLabel>Tither</FormLabel>
                                       <Combobox
                                           options={memberOptions}
                                           value={field.value}
-                                          onChange={field.onChange}
-                                          placeholder="Select or enter a name..."
-                                          searchPlaceholder="Search member..."
-                                          emptyPlaceholder="No member found. You can enter a new name."
+                                          onChange={(value) => {
+                                            const selectedMember = memberOptions.find(opt => opt.value === value);
+                                            field.onChange(value);
+                                            form.setValue('memberName', selectedMember?.name || '');
+                                          }}
+                                          placeholder="Select member..."
+                                          searchPlaceholder="Search member by ID or name..."
+                                          emptyPlaceholder="No member found."
                                       />
                                       <FormMessage />
                                   </FormItem>
@@ -251,6 +258,7 @@ export default function TithersPage() {
                                 <TableRow>
                                     <TableHead>Date</TableHead>
                                     {profile?.role === 'admin' && <TableHead>Branch</TableHead>}
+                                    <TableHead>Membership ID</TableHead>
                                     <TableHead>Name</TableHead>
                                     <TableHead className="text-right">Amount</TableHead>
                                     {profile?.role === 'branch' && <TableHead className='text-right'>Actions</TableHead>}
@@ -261,7 +269,8 @@ export default function TithersPage() {
                                     <TableRow key={tither.id} onDoubleClick={() => handleEdit(tither)} className={profile?.role === 'branch' ? "cursor-pointer" : ""}>
                                         <TableCell>{format((tither.date as Timestamp).toDate(), "PPP")}</TableCell>
                                         {profile?.role === 'admin' && <TableCell>{(tither as any).branch}</TableCell>}
-                                        <TableCell className="font-medium">{tither.name}</TableCell>
+                                        <TableCell>{tither.membershipId}</TableCell>
+                                        <TableCell className="font-medium">{tither.memberName}</TableCell>
                                         <TableCell className="text-right">GH₵{tither.amount.toFixed(2)}</TableCell>
                                         {profile?.role === 'branch' && (
                                         <TableCell className="text-right">

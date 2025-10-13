@@ -40,7 +40,7 @@ export function Combobox({
   const [open, setOpen] = React.useState(false)
   const [searchValue, setSearchValue] = React.useState("")
 
-  const selectedOption = options.find((option) => option.value === value || option.label === value)
+  const selectedOption = options.find((option) => option.value === value)
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -72,10 +72,7 @@ export function Combobox({
                   key={option.value}
                   value={option.value}
                   onSelect={(currentValue) => {
-                    const selected = options.find(opt => opt.value === currentValue);
-                    if (selected) {
-                      onChange(selected.value === value ? "" : selected.value);
-                    }
+                    onChange(currentValue === value ? "" : currentValue)
                     setSearchValue("")
                     setOpen(false)
                   }}

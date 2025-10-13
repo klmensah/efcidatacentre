@@ -78,6 +78,20 @@ const convertToCSV = (data: any[], reportType: string) => {
             ];
             break;
 
+        case 'expenditure_summary':
+            headers = ['Approval Date', 'Branch', 'Description', 'Type', 'Amount'];
+            csvRows = [
+                headers.join(','),
+                ...data.map(row => [
+                    escapeField(row.approvalDate),
+                    escapeField(row.branchName),
+                    escapeField(row.description),
+                    escapeField(row.expenditureType?.replace(/_/g, ' ')),
+                    escapeField(row.amount),
+                ].join(','))
+            ];
+            break;
+
         default:
             // Generic handling for other report types
             const flattenedData = data.map(row => flattenObject(row));

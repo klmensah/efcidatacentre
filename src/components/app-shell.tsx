@@ -48,7 +48,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Sidebar collapsible="icon" variant="sidebar" className="border-sidebar-border">
         <SidebarHeader>
           <div className="flex items-center gap-2">
-            <Image src="/logo.png" width={32} height={32} alt="EFCI Logo" className="rounded-full" />
+            <Image src="/logo.png" width={40} height={40} alt="EFCI Logo" className="rounded-full" />
             <span className="font-headline text-lg font-bold text-primary">EFCI Data</span>
           </div>
         </SidebarHeader>
@@ -84,7 +84,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex items-center gap-2 pb-4 md:hidden">
           <SidebarTrigger />
           <div className="flex items-center gap-2">
-             <Image src="/logo.png" width={28} height={28} alt="EFCI Logo" className="rounded-full" />
+             <Image src="/logo.png" width={32} height={32} alt="EFCI Logo" className="rounded-full" />
             <span className="font-headline text-base font-bold text-primary">EFCI Data</span>
           </div>
         </div>

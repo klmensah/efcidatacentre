@@ -10,7 +10,7 @@ import { type UserProfile } from '@/firebase/auth/use-user';
 import { IncomeRecord, Expenditure, Tither, ServiceData, MonthlyContribution, Member } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Line, LineChart, PieChart, Pie } from 'recharts';
-import { ChartContainer, ChartTooltipContent } from '@/components/ui/chart';
+import { ChartContainer, ChartTooltipContent, ChartConfig } from '@/components/ui/chart';
 import { format, startOfMonth, getYear, getMonth, isToday, parseISO } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
@@ -26,7 +26,7 @@ const chartConfig = {
     label: "People",
     color: "hsl(var(--chart-2))",
   }
-};
+} satisfies ChartConfig;
 
 const aggregateDataByMonth = (records: any[], dateField: string, valueField: string | ((rec: any) => number), dataKey: string = 'value') => {
     if (!records) return [];
@@ -429,4 +429,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-

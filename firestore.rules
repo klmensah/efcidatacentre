@@ -1,114 +1,35 @@
-/**
- * @file Firestore Security Rules
- * @description This ruleset grants full read and write access to all authenticated users (admins and regular users alike) for rapid prototyping.
- *
- * Core Philosophy:
- * The rules provide full access to all authenticated users.
- *
- * Data Structure:
- * - /users/{userId}: Stores user profile information.
- * - /branches/{branchId}/service_data/{serviceDataId}: Stores service data for each branch.
- * - /branches/{branchId}/income/{incomeId}: Stores income records for each branch.
- * - /branches/{branchId}/expenditures/{expenditureId}: Stores expenditure logs for each branch.
- * - /branches/{branchId}/monthly_contributions/{contributionId}: Stores monthly contribution summaries.
- * - /branches/{branchId}/tithers/{titherId}: Stores tither information.
- * - /branches/{branchId}/members/{memberId}: Stores member directory information.
- *
- * Key Security Decisions:
- * - All authenticated users (admins and branch users) have full read and write access to all data.
- * - No restrictions are enforced on the shape or content of the data being written.
- */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check if a user is signed in.
-    function isSignedIn() {
-      return request.auth != null;
+    // Helper function to check if a user is an admin
+    function isAdmin() {
+      return request.auth != null && request.auth.token.role == 'admin';
     }
 
-    /**
-     * @description Grants full read and write access to authenticated users for user profiles.
-     * @path /users/{userId}
-     * @allow (create, update, delete, get, list) - Authenticated user can perform all operations.
-     * @deny (none) - No operation is denied for authenticated users.
-     * @principle Allows any authenticated user to read and write all user profile information.
-     */
+    // Helper function to check if a user belongs to a specific branch
+    function isBranchMember(branchId) {
+      return request.auth != null && request.auth.token.branchId == branchId;
+    }
+
+    // Users can read/update their own profile. Admins can manage all user profiles.
     match /users/{userId} {
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if isSignedIn();
+      allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
+      allow update: if request.auth != null && (request.auth.uid == userId || isAdmin());
+      // Create is public to allow new users to sign up and create their profile document.
+      // The onUserCreate function will then handle setting their initial role.
+      allow create: if request.auth != null;
     }
 
-    /**
-     * @description Grants full read and write access to authenticated users for service data.
-     * @path /branches/{branchId}/service_data/{serviceDataId}
-     * @allow (create, update, delete, get, list) - Authenticated user can perform all operations.
-     * @deny (none) - No operation is denied for authenticated users.
-     * @principle Allows any authenticated user to read and write all service data information.
-     */
-    match /branches/{branchId}/service_data/{serviceDataId} {
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if isSignedIn();
+    // Branch-specific data
+    match /branches/{branchId}/{collection}/{docId} {
+      // Admins have full access. Branch users can only access data within their assigned branch.
+      allow read, write: if isAdmin() || isBranchMember(branchId);
     }
 
-    /**
-     * @description Grants full read and write access to authenticated users for income records.
-     * @path /branches/{branchId}/income/{incomeId}
-     * @allow (create, update, delete, get, list) - Authenticated user can perform all operations.
-     * @deny (none) - No operation is denied for authenticated users.
-     * @principle Allows any authenticated user to read and write all income records information.
-     */
-    match /branches/{branchId}/income/{incomeId} {
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if isSignedIn();
-    }
-
-    /**
-     * @description Grants full read and write access to authenticated users for expenditures.
-     * @path /branches/{branchId}/expenditures/{expenditureId}
-     * @allow (create, update, delete, get, list) - Authenticated user can perform all operations.
-     * @deny (none) - No operation is denied for authenticated users.
-     * @principle Allows any authenticated user to read and write all expenditure information.
-     */
-    match /branches/{branchId}/expenditures/{expenditureId} {
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if isSignedIn();
-    }
-
-    /**
-     * @description Grants full read and write access to authenticated users for monthly contributions.
-     * @path /branches/{branchId}/monthly_contributions/{contributionId}
-     * @allow (create, update, delete, get, list) - Authenticated user can perform all operations.
-     * @deny (none) - No operation is denied for authenticated users.
-     * @principle Allows any authenticated user to read and write all monthly contribution information.
-     */
-    match /branches/{branchId}/monthly_contributions/{contributionId} {
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if isSignedIn();
-    }
-
-    /**
-     * @description Grants full read and write access to authenticated users for tithers.
-     * @path /branches/{branchId}/tithers/{titherId}
-     * @allow (create, update, delete, get, list) - Authenticated user can perform all operations.
-     * @deny (none) - No operation is denied for authenticated users.
-     * @principle Allows any authenticated user to read and write all tithers information.
-     */
-    match /branches/{branchId}/tithers/{titherId} {
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if isSignedIn();
-    }
-
-    /**
-     * @description Grants full read and write access to authenticated users for members.
-     * @path /branches/{branchId}/members/{memberId}
-     * @allow (create, update, delete, get, list) - Authenticated user can perform all operations.
-     * @deny (none) - No operation is denied for authenticated users.
-     * @principle Allows any authenticated user to read and write all members information.
-     */
-    match /branches/{branchId}/members/{memberId} {
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if isSignedIn();
+    // Default deny all other reads/writes
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

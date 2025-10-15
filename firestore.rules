@@ -1,34 +1,29 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Helper function to check if a user is an admin
-    function isAdmin() {
-      return request.auth != null && request.auth.token.role == 'admin';
-    }
-
-    // Helper function to check if a user belongs to a specific branch
-    function isBranchMember(branchId) {
-      return request.auth != null && request.auth.token.branchId == branchId;
-    }
-
-    // Users can read/update their own profile. Admins can manage all user profiles.
+    
+    // Users can read/write their own profile document.
     match /users/{userId} {
-      allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
-      allow update: if request.auth != null && (request.auth.uid == userId || isAdmin());
-      // Create is public to allow new users to sign up and create their profile document.
-      // The onUserCreate function will then handle setting their initial role.
-      allow create: if request.auth != null;
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Admin can manage all user documents.
+    match /users/{userId} {
+      allow list, write: if request.auth != null && request.auth.token.role == 'admin';
     }
 
     // Branch-specific data
-    match /branches/{branchId}/{collection}/{docId} {
-      // Admins have full access. Branch users can only access data within their assigned branch.
-      allow read, write: if isAdmin() || isBranchMember(branchId);
+    match /branches/{branchId}/{document=**} {
+      // Admins can read all branch data.
+      allow read: if request.auth != null && request.auth.token.role == 'admin';
+      
+      // Branch users can read and write data within their own branch.
+      allow read, write: if request.auth != null && request.auth.token.branchId == branchId;
     }
 
-    // Default deny all other reads/writes
-    match /{document=**} {
+    // Default deny all other access.
+    match /{path=**} {
       allow read, write: if false;
     }
   }

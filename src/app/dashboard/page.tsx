@@ -138,13 +138,15 @@ export default function DashboardPage() {
   }, [firestore, selectedBranchId]);
   
   const membersQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    if (profile?.role === 'admin') {
+    if (!firestore || isProfileLoading) return null;
+    if (profile && profile.role === 'admin') {
       return collectionGroup(firestore, 'members');
     }
-    if (!profile?.branchId) return null;
-    return collection(firestore, 'branches', profile.branchId, 'members');
-  }, [firestore, profile?.branchId, profile?.role]);
+    if (profile && profile.role === 'branch' && profile.branchId) {
+      return collection(firestore, 'branches', profile.branchId, 'members');
+    }
+    return null;
+  }, [firestore, profile, isProfileLoading]);
 
   // SWR for members to re-fetch periodically
   const { data: members, isLoading: isLoadingMembers } = useSWR(membersQuery, fetcher, {
@@ -427,3 +429,4 @@ export default function DashboardPage() {
     </div>
   );
 }
+

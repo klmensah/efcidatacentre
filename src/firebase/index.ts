@@ -1,3 +1,4 @@
+
 'use client';
 
 import { firebaseConfig } from '@/firebase/config';
@@ -11,20 +12,7 @@ export function initializeFirebase() {
     return getSdks(getApp());
   }
 
-  let firebaseApp;
-  // When in a development environment, we always want to use the config object.
-  if (process.env.NODE_ENV === 'development') {
-    firebaseApp = initializeApp(firebaseConfig);
-  } else {
-    // In a production environment (like Firebase App Hosting), we try to initialize
-    // without arguments to leverage auto-configured environment variables.
-    try {
-      firebaseApp = initializeApp();
-    } catch (e) {
-      console.warn('Automatic Firebase initialization failed. Falling back to firebaseConfig.', e);
-      firebaseApp = initializeApp(firebaseConfig);
-    }
-  }
+  const firebaseApp = initializeApp(firebaseConfig);
   
   return getSdks(firebaseApp);
 }
@@ -46,3 +34,4 @@ export * from './non-blocking-updates';
 export * from './non-blocking-login';
 export * from './errors';
 export * from './error-emitter';
+
